@@ -1,0 +1,34 @@
+import { motion } from "framer-motion";
+
+const Navbar = () => {
+  return (
+    <motion.nav
+      initial={{ opacity: 0, y: -20 }}
+      animate={{ opacity: 1, y: 0 }}
+      transition={{ duration: 0.8, delay: 0.1 }}
+      className="fixed top-0 left-0 right-0 z-50 flex items-center justify-between px-6 md:px-16 lg:px-24 py-5 bg-background/60 backdrop-blur-md border-b border-border/50"
+    >
+      <a href="/" className="font-serif text-lg font-bold tracking-tight">
+        <span className="text-primary italic">N</span>B
+      </a>
+
+      <div className="hidden md:flex items-center gap-8">
+        <a href="#directory" className="font-sans text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground transition-colors">
+          Directory
+        </a>
+        <a href="#map" className="font-sans text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground transition-colors">
+          Map
+        </a>
+        <a href="#about" className="font-sans text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-foreground transition-colors">
+          About
+        </a>
+      </div>
+
+      <div className="font-sans text-[10px] uppercase tracking-[0.3em] text-primary">
+        Est. 2025
+      </div>
+    </motion.nav>
+  );
+};
+
+export default Navbar;
