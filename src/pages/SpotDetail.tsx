@@ -1,0 +1,200 @@
+import { useParams, Link } from "react-router-dom";
+import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
+import L from "leaflet";
+import "leaflet/dist/leaflet.css";
+import { motion } from "framer-motion";
+import { ArrowLeft, Wifi, Star, MapPin } from "lucide-react";
+import { SPOTS } from "@/data/spots";
+import Navbar from "@/components/Navbar";
+import Footer from "@/components/Footer";
+
+const goldIcon = new L.DivIcon({
+  html: `<div style="width:14px;height:14px;background:hsl(40,60%,55%);border-radius:50%;border:2px solid hsl(40,80%,65%);box-shadow:0 0 12px hsl(40,60%,55%,0.5);"></div>`,
+  iconSize: [14, 14],
+  iconAnchor: [7, 7],
+  className: "",
+});
+
+const SpotDetail = () => {
+  const { id } = useParams<{ id: string }>();
+  const spot = SPOTS.find((s) => s.id === id);
+
+  if (!spot) {
+    return (
+      <div className="min-h-screen bg-background flex items-center justify-center">
+        <div className="text-center space-y-4">
+          <p className="font-serif text-2xl">Spot not found</p>
+          <Link to="/" className="font-sans text-sm text-primary hover:underline">
+            ← Back to directory
+          </Link>
+        </div>
+      </div>
+    );
+  }
+
+  const relatedSpots = SPOTS.filter(
+    (s) => s.id !== spot.id && (s.city === spot.city || s.category === spot.category)
+  );
+
+  return (
+    <div className="min-h-screen bg-background">
+      <Navbar />
+
+      {/* Hero image */}
+      <div className="relative h-[50vh] md:h-[60vh] overflow-hidden">
+        <img
+          src={spot.image}
+          alt={spot.name}
+          className="h-full w-full object-cover"
+        />
+        <div className="absolute inset-0 bg-gradient-to-t from-background via-background/40 to-transparent" />
+      </div>
+
+      <main className="relative -mt-32 z-10 px-6 md:px-16 lg:px-24 pb-24">
+        {/* Back link */}
+        <motion.div
+          initial={{ opacity: 0, x: -10 }}
+          animate={{ opacity: 1, x: 0 }}
+          transition={{ duration: 0.4 }}
+        >
+          <Link
+            to="/"
+            className="inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors mb-8"
+          >
+            <ArrowLeft className="w-3 h-3" />
+            Back to directory
+          </Link>
+        </motion.div>
+
+        {/* Title block */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6 }}
+          className="mb-12"
+        >
+          <span className="font-sans text-[10px] uppercase tracking-[0.25em] text-primary mb-3 block">
+            {spot.category}
+          </span>
+          <h1 className="font-serif text-4xl md:text-6xl font-bold mb-3">
+            {spot.name}
+          </h1>
+          <div className="flex items-center gap-4 text-muted-foreground">
+            <span className="flex items-center gap-1.5 font-sans text-sm">
+              <MapPin className="w-3.5 h-3.5" />
+              {spot.city}, {spot.country}
+            </span>
+            <span className="flex items-center gap-1 text-primary">
+              <Star className="w-3.5 h-3.5 fill-current" />
+              <span className="font-sans text-sm font-medium">{spot.rating}</span>
+            </span>
+            {spot.wifiSpeed && (
+              <span className="flex items-center gap-1.5 text-primary/80">
+                <Wifi className="w-3.5 h-3.5" />
+                <span className="font-sans text-sm font-medium">{spot.wifiSpeed}</span>
+              </span>
+            )}
+          </div>
+        </motion.div>
+
+        {/* Description + Vibes */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.1 }}
+          className="max-w-2xl mb-16"
+        >
+          <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed mb-6">
+            {spot.description}
+          </p>
+          <div className="flex flex-wrap gap-2">
+            {spot.vibes.map((vibe) => (
+              <span
+                key={vibe}
+                className="font-sans text-[10px] uppercase tracking-[0.15em] text-muted-foreground bg-muted px-3 py-1.5 border border-border"
+              >
+                {vibe}
+              </span>
+            ))}
+          </div>
+        </motion.div>
+
+        {/* Map */}
+        <motion.div
+          initial={{ opacity: 0, y: 20 }}
+          animate={{ opacity: 1, y: 0 }}
+          transition={{ duration: 0.6, delay: 0.2 }}
+          className="mb-20"
+        >
+          <p className="font-sans text-xs uppercase tracking-[0.3em] text-primary mb-4">
+            Location
+          </p>
+          <div className="border border-border overflow-hidden grain" style={{ height: "400px" }}>
+            <MapContainer
+              center={spot.coordinates}
+              zoom={14}
+              scrollWheelZoom={false}
+              style={{ height: "100%", width: "100%" }}
+              attributionControl={false}
+            >
+              <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
+              <Marker position={spot.coordinates} icon={goldIcon}>
+                <Popup>
+                  <div className="font-sans text-xs p-1">
+                    <strong className="block text-sm">{spot.name}</strong>
+                    <span className="text-gray-500">{spot.city}, {spot.country}</span>
+                  </div>
+                </Popup>
+              </Marker>
+            </MapContainer>
+          </div>
+        </motion.div>
+
+        {/* Related spots */}
+        {relatedSpots.length > 0 && (
+          <motion.div
+            initial={{ opacity: 0, y: 20 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.6, delay: 0.3 }}
+          >
+            <p className="font-sans text-xs uppercase tracking-[0.3em] text-primary mb-3">
+              Related
+            </p>
+            <h2 className="font-serif text-3xl md:text-4xl font-bold mb-10">
+              You Might Also Like
+            </h2>
+            <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+              {relatedSpots.map((related) => (
+                <Link key={related.id} to={`/spot/${related.id}`} className="group block">
+                  <article className="overflow-hidden bg-card border border-border hover:border-primary/30 transition-colors duration-500 grain">
+                    <div className="relative aspect-[4/3] overflow-hidden">
+                      <img
+                        src={related.image}
+                        alt={related.name}
+                        className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
+                      />
+                      <div className="absolute inset-0 bg-gradient-to-t from-card via-transparent to-transparent opacity-60" />
+                      <span className="absolute top-4 left-4 z-10 font-sans text-[10px] uppercase tracking-[0.25em] text-primary bg-background/80 backdrop-blur-sm px-3 py-1.5 border border-primary/20">
+                        {related.category}
+                      </span>
+                    </div>
+                    <div className="p-5 space-y-2">
+                      <h3 className="font-serif text-xl font-semibold">{related.name}</h3>
+                      <p className="font-sans text-xs text-muted-foreground tracking-wide">
+                        {related.city}, {related.country}
+                      </p>
+                    </div>
+                  </article>
+                </Link>
+              ))}
+            </div>
+          </motion.div>
+        )}
+      </main>
+
+      <Footer />
+    </div>
+  );
+};
+
+export default SpotDetail;
