@@ -43,11 +43,10 @@ const Directory = () => {
             <button
               key={city}
               onClick={() => setSelectedCity(city)}
-              className={`font-sans text-xs tracking-wide px-4 py-2 border transition-all duration-300 ${
-                selectedCity === city
+              className={`font-sans text-xs tracking-wide px-4 py-2 border transition-all duration-300 ${selectedCity === city
                   ? "border-primary text-primary bg-primary/5"
                   : "border-border text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground"
-              }`}
+                }`}
             >
               {city}
             </button>
@@ -61,11 +60,10 @@ const Directory = () => {
             <button
               key={cat}
               onClick={() => setSelectedCategory(cat)}
-              className={`font-sans text-xs tracking-wide px-4 py-2 border transition-all duration-300 ${
-                selectedCategory === cat
+              className={`font-sans text-xs tracking-wide px-4 py-2 border transition-all duration-300 ${selectedCategory === cat
                   ? "border-primary text-primary bg-primary/5"
                   : "border-border text-muted-foreground hover:border-muted-foreground/40 hover:text-foreground"
-              }`}
+                }`}
             >
               {cat}
             </button>

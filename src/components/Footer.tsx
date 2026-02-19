@@ -16,7 +16,7 @@ const Footer = () => {
             The Nomad's <span className="italic text-primary">Blackbook</span>
           </h3>
           <p className="font-sans text-sm text-muted-foreground leading-relaxed max-w-sm">
-            A curated directory of hidden points of interest for the modern nomad. 
+            A curated directory of hidden points of interest for the modern nomad.
             No tourist traps. No sponsored content. Just the real spots.
           </p>
         </motion.div>

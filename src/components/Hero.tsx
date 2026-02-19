@@ -45,7 +45,7 @@ const Hero = () => {
           transition={{ duration: 0.8, delay: 0.8 }}
           className="mt-8 max-w-lg font-sans text-base text-muted-foreground leading-relaxed"
         >
-          Hidden cafés, brutalist landmarks, underground jazz. 
+          Hidden cafés, brutalist landmarks, underground jazz.
           The places you won't find on tourist maps.
         </motion.p>
 
