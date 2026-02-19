@@ -1,7 +1,9 @@
+"use client";
+
 import { Spot } from "@/data/spots";
 import { motion } from "framer-motion";
 import { Wifi, Star } from "lucide-react";
-import { Link } from "react-router-dom";
+import Link from "next/link";
 
 interface SpotCardProps {
   spot: Spot;
@@ -10,7 +12,7 @@ interface SpotCardProps {
 
 const SpotCard = ({ spot, index }: SpotCardProps) => {
   return (
-    <Link to={`/spot/${spot.id}`} className="block">
+    <Link href={`/spot/${spot.id}`} className="block">
     <motion.article
       initial={{ opacity: 0, y: 30 }}
       whileInView={{ opacity: 1, y: 0 }}

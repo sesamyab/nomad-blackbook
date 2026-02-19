@@ -1,5 +1,8 @@
+"use client";
+
 import { motion } from "framer-motion";
-import heroImage from "@/assets/hero-tokyo.jpg";
+
+const heroImage = "/hero-tokyo.jpg";
 
 const Hero = () => {
   return (

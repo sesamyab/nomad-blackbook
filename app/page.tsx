@@ -1,10 +1,16 @@
+"use client";
+
+import dynamic from "next/dynamic";
 import Navbar from "@/components/Navbar";
 import Hero from "@/components/Hero";
 import Directory from "@/components/Directory";
-import MapSection from "@/components/MapSection";
 import Footer from "@/components/Footer";
 
-const Index = () => {
+const MapSection = dynamic(() => import("@/components/MapSection"), {
+  ssr: false,
+});
+
+export default function HomePage() {
   return (
     <div className="min-h-screen bg-background">
       <Navbar />
@@ -16,6 +22,4 @@ const Index = () => {
       <Footer />
     </div>
   );
-};
-
-export default Index;
+}

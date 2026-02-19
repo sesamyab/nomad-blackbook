@@ -1,37 +1,26 @@
-import { useParams, Link } from "react-router-dom";
-import { MapContainer, TileLayer, Marker, Popup } from "react-leaflet";
-import L from "leaflet";
-import "leaflet/dist/leaflet.css";
+"use client";
+
+import Link from "next/link";
+import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { ArrowLeft, Wifi, Star, MapPin } from "lucide-react";
-import { SPOTS } from "@/data/spots";
+import { ArrowLeft, Wifi, Star, MapPin, Lock } from "lucide-react";
+import { SPOTS, type Spot } from "@/data/spots";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 
-const goldIcon = new L.DivIcon({
-  html: `<div style="width:14px;height:14px;background:hsl(40,60%,55%);border-radius:50%;border:2px solid hsl(40,80%,65%);box-shadow:0 0 12px hsl(40,60%,55%,0.5);"></div>`,
-  iconSize: [14, 14],
-  iconAnchor: [7, 7],
-  className: "",
-});
+const SpotMap = dynamic(() => import("./SpotMap"), { ssr: false });
 
-const SpotDetail = () => {
-  const { id } = useParams<{ id: string }>();
-  const spot = SPOTS.find((s) => s.id === id);
+interface SpotDetailClientProps {
+  spot: Spot;
+  firstParagraph?: string;
+  encryptedHtml?: string;
+}
 
-  if (!spot) {
-    return (
-      <div className="min-h-screen bg-background flex items-center justify-center">
-        <div className="text-center space-y-4">
-          <p className="font-serif text-2xl">Spot not found</p>
-          <Link to="/" className="font-sans text-sm text-primary hover:underline">
-            ← Back to directory
-          </Link>
-        </div>
-      </div>
-    );
-  }
-
+export default function SpotDetailClient({
+  spot,
+  firstParagraph,
+  encryptedHtml,
+}: SpotDetailClientProps) {
   const relatedSpots = SPOTS.filter(
     (s) => s.id !== spot.id && (s.city === spot.city || s.category === spot.category)
   );
@@ -58,7 +47,7 @@ const SpotDetail = () => {
           transition={{ duration: 0.4 }}
         >
           <Link
-            to="/"
+            href="/"
             className="inline-flex items-center gap-2 font-sans text-xs uppercase tracking-[0.2em] text-muted-foreground hover:text-primary transition-colors mb-8"
           >
             <ArrowLeft className="w-3 h-3" />
@@ -104,16 +93,37 @@ const SpotDetail = () => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="max-w-2xl mb-16"
         >
-          {spot.longDescription ? (
+          {firstParagraph ? (
             <div className="space-y-4 mb-6">
-              {spot.longDescription.split("\n\n").map((paragraph, i) => (
-                <p
-                  key={i}
-                  className="font-sans text-lg text-secondary-foreground/80 leading-relaxed"
-                >
-                  {paragraph}
-                </p>
-              ))}
+              {/* First paragraph — always visible */}
+              <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed">
+                {firstParagraph}
+              </p>
+
+              {/* Encrypted remaining paragraphs */}
+              {encryptedHtml ? (
+                <div className="relative">
+                  <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/60 to-background z-10 pointer-events-none rounded" />
+                  <div className="blur-sm select-none" aria-hidden="true">
+                    <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed">
+                      Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
+                      tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam,
+                      quis nostrud exercitation ullamco laboris.
+                    </p>
+                  </div>
+                  <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3">
+                    <Lock className="w-6 h-6 text-primary" />
+                    <p className="font-sans text-sm text-muted-foreground text-center max-w-xs">
+                      Subscribe to unlock the full guide
+                    </p>
+                  </div>
+                  {/* Hidden capsule data for client-side unlock */}
+                  <div
+                    className="hidden"
+                    dangerouslySetInnerHTML={{ __html: encryptedHtml }}
+                  />
+                </div>
+              ) : null}
             </div>
           ) : (
             <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed mb-6">
@@ -142,24 +152,11 @@ const SpotDetail = () => {
           <p className="font-sans text-xs uppercase tracking-[0.3em] text-primary mb-4">
             Location
           </p>
-          <div className="border border-border overflow-hidden grain" style={{ height: "400px" }}>
-            <MapContainer
-              center={spot.coordinates}
-              zoom={14}
-              scrollWheelZoom={false}
-              style={{ height: "100%", width: "100%" }}
-              attributionControl={false}
-            >
-              <TileLayer url="https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png" />
-              <Marker position={spot.coordinates} icon={goldIcon}>
-                <Popup>
-                  <div className="font-sans text-xs p-1">
-                    <strong className="block text-sm">{spot.name}</strong>
-                    <span className="text-gray-500">{spot.city}, {spot.country}</span>
-                  </div>
-                </Popup>
-              </Marker>
-            </MapContainer>
+          <div
+            className="border border-border overflow-hidden grain"
+            style={{ height: "400px" }}
+          >
+            <SpotMap spot={spot} />
           </div>
         </motion.div>
 
@@ -178,7 +175,11 @@ const SpotDetail = () => {
             </h2>
             <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
               {relatedSpots.map((related) => (
-                <Link key={related.id} to={`/spot/${related.id}`} className="group block">
+                <Link
+                  key={related.id}
+                  href={`/spot/${related.id}`}
+                  className="group block"
+                >
                   <article className="overflow-hidden bg-card border border-border hover:border-primary/30 transition-colors duration-500 grain">
                     <div className="relative aspect-[4/3] overflow-hidden">
                       <img
@@ -192,7 +193,9 @@ const SpotDetail = () => {
                       </span>
                     </div>
                     <div className="p-5 space-y-2">
-                      <h3 className="font-serif text-xl font-semibold">{related.name}</h3>
+                      <h3 className="font-serif text-xl font-semibold">
+                        {related.name}
+                      </h3>
                       <p className="font-sans text-xs text-muted-foreground tracking-wide">
                         {related.city}, {related.country}
                       </p>
@@ -208,6 +211,4 @@ const SpotDetail = () => {
       <Footer />
     </div>
   );
-};
-
-export default SpotDetail;
+}
