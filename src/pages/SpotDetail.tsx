@@ -104,9 +104,22 @@ const SpotDetail = () => {
           transition={{ duration: 0.6, delay: 0.1 }}
           className="max-w-2xl mb-16"
         >
-          <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed mb-6">
-            {spot.description}
-          </p>
+          {spot.longDescription ? (
+            <div className="space-y-4 mb-6">
+              {spot.longDescription.split("\n\n").map((paragraph, i) => (
+                <p
+                  key={i}
+                  className="font-sans text-lg text-secondary-foreground/80 leading-relaxed"
+                >
+                  {paragraph}
+                </p>
+              ))}
+            </div>
+          ) : (
+            <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed mb-6">
+              {spot.description}
+            </p>
+          )}
           <div className="flex flex-wrap gap-2">
             {spot.vibes.map((vibe) => (
               <span
