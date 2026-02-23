@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Script from "next/script";
 import "@/index.css";
 import { Providers } from "./providers";
 
@@ -28,6 +29,10 @@ export default function RootLayout({
     return (
         <html lang="en" className="dark">
             <body>
+                <Script
+                    src="https://scripts.sesamy.dev/s/nomad/bundle/latest.js"
+                    strategy="afterInteractive"
+                />
                 <Providers>{children}</Providers>
             </body>
         </html>

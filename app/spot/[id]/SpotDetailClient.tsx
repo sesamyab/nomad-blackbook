@@ -26,7 +26,13 @@ export default function SpotDetailClient({
     );
 
     return (
-        <div className="min-h-screen bg-background">
+        <article
+            publisher-content-id={spot.id}
+            pass="https://nomad.sesamy.dev/pass"
+            price="3"
+            currency="EUR"
+            className="main min-h-screen bg-background"
+        >
             <Navbar />
 
             {/* Hero image */}
@@ -102,6 +108,7 @@ export default function SpotDetailClient({
 
                             {/* Encrypted remaining paragraphs */}
                             {encryptedHtml ? (
+                                <>
                                 <div className="relative">
                                     <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/60 to-background z-10 pointer-events-none rounded" />
                                     <div className="blur-sm select-none" aria-hidden="true">
@@ -123,6 +130,8 @@ export default function SpotDetailClient({
                                         dangerouslySetInnerHTML={{ __html: encryptedHtml }}
                                     />
                                 </div>
+                                <div dangerouslySetInnerHTML={{ __html: '<sesamy-paywall settings-url="https://api.sesamy.dev/paywall/paywalls/acme/RVsa0G5mbmAPjO7LDCYDI.json"></sesamy-paywall>' }} />
+                                </>
                             ) : null}
                         </div>
                     ) : (
@@ -180,7 +189,7 @@ export default function SpotDetailClient({
                                     href={`/spot/${related.id}`}
                                     className="group block"
                                 >
-                                    <article className="overflow-hidden bg-card border border-border hover:border-primary/30 transition-colors duration-500 grain">
+                                    <article className="excerpt overflow-hidden bg-card border border-border hover:border-primary/30 transition-colors duration-500 grain">
                                         <div className="relative aspect-[4/3] overflow-hidden">
                                             <img
                                                 src={related.image}
@@ -209,6 +218,6 @@ export default function SpotDetailClient({
             </main>
 
             <Footer />
-        </div>
+        </article>
     );
 }

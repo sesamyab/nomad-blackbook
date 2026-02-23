@@ -2,6 +2,15 @@
 
 import { motion } from "framer-motion";
 
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      "sesamy-login": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement>;
+      "sesamy-paywall": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement> & { "settings-url"?: string }, HTMLElement>;
+    }
+  }
+}
+
 const Navbar = () => {
   return (
     <motion.nav
@@ -26,8 +35,20 @@ const Navbar = () => {
         </a>
       </div>
 
-      <div className="font-sans text-[10px] uppercase tracking-[0.3em] text-primary">
-        Est. 2025
+      <div className="flex items-center gap-4">
+        <span className="font-sans text-[10px] uppercase tracking-[0.3em] text-primary hidden md:inline">
+          Est. 2025
+        </span>
+        <sesamy-login style={{
+          "--sesamy-font-family": "Georgia",
+          "--sesamy-login-button-background-color": "hsl(40, 60%, 55%)",
+          "--sesamy-login-button-text-color": "hsl(220, 15%, 6%)",
+          "--sesamy-login-button-border-color": "hsl(40, 60%, 45%)",
+          "--sesamy-login-button-border-width": "1px",
+          "--sesamy-login-button-border-radius": "0.125rem",
+          "--sesamy-login-button-font-weight": "700",
+          "--sesamy-login-popup-zindex": "100",
+        } as React.CSSProperties}></sesamy-login>
       </div>
     </motion.nav>
   );
