@@ -11,7 +11,7 @@ const nextConfig: NextConfig = {
             },
             {
                 source: "/api/:path*",
-                destination: "https://api2.sesamy.com/api/:path*",
+                destination: "https://api2.sesamy.dev/:path*",
             },
         ];
     },

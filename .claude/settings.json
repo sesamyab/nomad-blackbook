@@ -1,0 +1,14 @@
+{
+  "permissions": {
+    "allow": [
+      "Bash(ls -la /Users/markus/Projects/sesamy/nomad-blackbook/*.ts /Users/markus/Projects/sesamy/nomad-blackbook/*.tsx)",
+      "Bash(grep -r \"NextRequest\\\\|NextResponse\\\\|middleware\" /Users/markus/Projects/sesamy/nomad-blackbook --include=*.ts --include=*.tsx --include=*.js)",
+      "Bash(grep -E \"\\\\.ts$|\\\\.tsx$|\\\\.js$\")",
+      "Bash(git checkout:*)",
+      "Bash(rm -rf app/api/[...path])"
+    ],
+    "additionalDirectories": [
+      "/Users/markus/Projects/sesamy/nomad-blackbook/app/api"
+    ]
+  }
+}
