@@ -6,29 +6,25 @@
  *   npx tsx scripts/encrypt-spots.ts --write   # writes encrypted data to src/data/spots-encrypted.json
  */
 
-import {
-    createCmsServer,
-    createTotpKeyProvider,
-} from "@sesamy/capsule-server";
+import { createDcaPublisher } from "@sesamy/capsule-server";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
+import "dotenv/config";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const MASTER_SECRET =
-    process.env.CAPSULE_MASTER_SECRET || "dev-master-secret-change-in-production";
+const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
 
-const TIER = "premium";
+const publisher = createDcaPublisher({
+    domain: DOMAIN,
+    signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
+    periodSecret: process.env.PERIOD_SECRET!,
+});
 
 async function main() {
     const writeMode = process.argv.includes("--write");
-
-    const totp = createTotpKeyProvider({ masterSecret: MASTER_SECRET });
-    const cms = createCmsServer({
-        getKeys: (keyIds) => totp.getKeys(keyIds),
-    });
 
     // Read the built spots data — we parse the TS source to extract longDescriptions
     const spotsPath = path.resolve(__dirname, "../src/data/spots.ts");
@@ -61,19 +57,31 @@ async function main() {
         const lockedContent = paragraphs.slice(1).join("\n\n");
 
         // Encrypt the content after the first paragraph
-        const encryptedHtml = await cms.encrypt(
-            `spot-${spotId}`,
-            lockedContent,
-            {
-                keyIds: [TIER],
-                format: "html",
-                htmlTag: "div",
-                htmlClass: "capsule-locked",
-                placeholder: `<p class="text-muted-foreground italic">This content is locked. Subscribe to unlock the full guide.</p>`,
-            }
-        );
+        const result = await publisher.render({
+            resourceId: `spot-${spotId}`,
+            contentItems: [
+                {
+                    contentName: "bodytext",
+                    content: lockedContent,
+                },
+            ],
+            issuers: [
+                {
+                    issuerName: "sesamy",
+                    publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
+                    keyId: "2025-10",
+                    unlockUrl: `https://${DOMAIN}/api/capsule/vendors/acme/unlock`,
+                    contentNames: ["bodytext"],
+                },
+            ],
+        });
 
-        encrypted[spotId] = { firstParagraph, encryptedHtml: encryptedHtml as string };
+        const encryptedHtml = [
+            result.html.dcaDataScript,
+            result.html.sealedContentTemplate,
+        ].join("\n");
+
+        encrypted[spotId] = { firstParagraph, encryptedHtml };
         count++;
         console.log(`  🔒 Spot ${spotId}: encrypted ${paragraphs.length - 1} paragraph(s)`);
     }

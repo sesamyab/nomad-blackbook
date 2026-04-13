@@ -1,11 +1,16 @@
 import { SPOTS } from "@/data/spots";
 import { notFound } from "next/navigation";
-import { createCmsServer, createTotpKeyProvider } from "@sesamy/capsule-server";
+import { headers } from "next/headers";
+import { createDcaPublisher } from "@sesamy/capsule-server";
 import SpotDetailClient from "./SpotDetailClient";
 
-const MASTER_SECRET =
-    process.env.CAPSULE_MASTER_SECRET || "dev-master-secret-change-in-production";
-const TIER = "premium";
+const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
+
+const publisher = createDcaPublisher({
+    domain: DOMAIN,
+    signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
+    periodSecret: process.env.PERIOD_SECRET!,
+});
 
 export function generateStaticParams() {
     return SPOTS.map((spot) => ({ id: spot.id }));
@@ -33,23 +38,34 @@ export default async function SpotDetailPage({
         if (paragraphs.length > 1) {
             const lockedContent = paragraphs.slice(1).join("\n\n");
 
-            const totp = createTotpKeyProvider({ masterSecret: MASTER_SECRET });
-            const cms = createCmsServer({
-                getKeys: (keyIds) => totp.getKeys(keyIds),
+            const headersList = await headers();
+            const host = headersList.get("host") ?? DOMAIN;
+            const protocol = host.startsWith("localhost") ? "http" : "https";
+
+            const result = await publisher.render({
+                resourceId: `spot-${spot.id}`,
+                contentItems: [
+                    {
+                        contentName: "bodytext",
+                        keyName: "https://sesamy.dev/digital",
+                        content: lockedContent + "\n\nThis is the unlocked article",
+                    },
+                ],
+                issuers: [
+                    {
+                        issuerName: "sesamy",
+                        publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
+                        keyId: "2025-10",
+                        unlockUrl: `${protocol}://${host}/api/capsule/vendors/acme/unlock`,
+                        keyNames: ["https://sesamy.dev/digital"],
+                    },
+                ],
             });
 
-            encryptedHtml = (await cms.encrypt(
-                `spot-${spot.id}`,
-                lockedContent,
-                {
-                    keyIds: [TIER],
-                    format: "html",
-                    htmlTag: "div",
-                    htmlClass: "capsule-locked",
-                    placeholder:
-                        '<p class="text-muted-foreground italic">Subscribe to unlock the full guide.</p>',
-                }
-            )) as string;
+            encryptedHtml = [
+                result.html.dcaDataScript,
+                result.html.sealedContentTemplate,
+            ].join("\n");
         }
     }
 

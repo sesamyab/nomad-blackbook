@@ -3,7 +3,7 @@
 import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
-import { ArrowLeft, Wifi, Star, MapPin, Lock } from "lucide-react";
+import { ArrowLeft, Wifi, Star, MapPin } from "lucide-react";
 import { SPOTS, type Spot } from "@/data/spots";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
@@ -28,7 +28,7 @@ export default function SpotDetailClient({
     return (
         <article
             publisher-content-id={spot.id}
-            pass="https://nomad.sesamy.dev/pass"
+            pass="https://sesamy.dev/digital"
             price="3"
             currency="EUR"
             className="main min-h-screen bg-background"
@@ -101,38 +101,20 @@ export default function SpotDetailClient({
                 >
                     {firstParagraph ? (
                         <div className="space-y-4 mb-6">
-                            {/* First paragraph — always visible */}
                             <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed">
                                 {firstParagraph}
                             </p>
 
-                            {/* Encrypted remaining paragraphs */}
-                            {encryptedHtml ? (
+                            {encryptedHtml && (
                                 <>
-                                <div className="relative">
-                                    <div className="absolute inset-0 bg-gradient-to-b from-transparent via-background/60 to-background z-10 pointer-events-none rounded" />
-                                    <div className="blur-sm select-none" aria-hidden="true">
-                                        <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed">
-                                            Lorem ipsum dolor sit amet, consectetur adipiscing elit. Sed do eiusmod
-                                            tempor incididunt ut labore et dolore magna aliqua. Ut enim ad minim veniam,
-                                            quis nostrud exercitation ullamco laboris.
-                                        </p>
-                                    </div>
-                                    <div className="absolute inset-0 z-20 flex flex-col items-center justify-center gap-3">
-                                        <Lock className="w-6 h-6 text-primary" />
-                                        <p className="font-sans text-sm text-muted-foreground text-center max-w-xs">
-                                            Subscribe to unlock the full guide
-                                        </p>
-                                    </div>
-                                    {/* Hidden capsule data for client-side unlock */}
+                                    <div dangerouslySetInnerHTML={{ __html: encryptedHtml }} />
                                     <div
-                                        className="hidden"
-                                        dangerouslySetInnerHTML={{ __html: encryptedHtml }}
+                                        data-dca-content-name="bodytext"
+                                        className="font-sans text-lg text-secondary-foreground/80 leading-relaxed space-y-4"
                                     />
-                                </div>
-                                <div dangerouslySetInnerHTML={{ __html: '<sesamy-paywall settings-url="https://api.sesamy.dev/paywall/paywalls/acme/RVsa0G5mbmAPjO7LDCYDI.json"></sesamy-paywall>' }} />
+                                    <div dangerouslySetInnerHTML={{ __html: '<sesamy-paywall settings-url="https://api.sesamy.dev/paywall/paywalls/acme/RVsa0G5mbmAPjO7LDCYDI.json"></sesamy-paywall>' }} />
                                 </>
-                            ) : null}
+                            )}
                         </div>
                     ) : (
                         <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed mb-6">

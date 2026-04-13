@@ -1521,10 +1521,10 @@
   resolved "https://registry.yarnpkg.com/@rollup/rollup-win32-x64-msvc/-/rollup-win32-x64-msvc-4.57.1.tgz#a03348e7b559c792b6277cc58874b89ef46e1e72"
   integrity sha512-mxRFDdHIWRxg3UfIIAwCm6NzvxG0jDX/wBN6KsQFTvKFqqg9vTrWUE68qEjHt19A5wwx5X5aUi2zuZT7YR0jrA==
 
-"@sesamy/capsule-server@^0.5.0":
-  version "0.5.0"
-  resolved "https://registry.yarnpkg.com/@sesamy/capsule-server/-/capsule-server-0.5.0.tgz#188296d150db54d2ac2b0952cb7f68e0017b0243"
-  integrity sha512-3muxAcGEbxDaOmji3LJ2hQ5SKMaSpO7maLyuXEXqUUplVOsibPWfZKvfpCg6GeJ7GHURqgEVFDhni7bA4DQfQw==
+"@sesamy/capsule-server@^0.10.0":
+  version "0.10.0"
+  resolved "https://registry.yarnpkg.com/@sesamy/capsule-server/-/capsule-server-0.10.0.tgz#119a63aaae1fbda500a671cc7933a85dac17ab73"
+  integrity sha512-hI0sPituxM0j99XAnN9JX650BlIpH9fr4vG5OEXEiEh4yCSdR9WbRswV+gzjG79ss7K2sirF7WnxsqQf6uI6RQ==
 
 "@swc/core-darwin-arm64@1.15.11":
   version "1.15.11"
