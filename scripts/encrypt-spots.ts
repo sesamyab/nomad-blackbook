@@ -20,7 +20,7 @@ const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
 const publisher = createDcaPublisher({
     domain: DOMAIN,
     signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-    periodSecret: process.env.PERIOD_SECRET!,
+    rotationSecret: process.env.PERIOD_SECRET!,
 });
 
 async function main() {
@@ -76,10 +76,7 @@ async function main() {
             ],
         });
 
-        const encryptedHtml = [
-            result.html.dcaDataScript,
-            result.html.sealedContentTemplate,
-        ].join("\n");
+        const encryptedHtml = result.html.manifestScript;
 
         encrypted[spotId] = { firstParagraph, encryptedHtml };
         count++;

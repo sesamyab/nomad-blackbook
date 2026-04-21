@@ -1,73 +1,313 @@
-# Welcome to your Lovable project
+# Nomad Blackbook — Sesamy reference implementation (Next.js)
 
-## Project info
+A minimal, working Next.js publisher that integrates all three parts of the Sesamy stack:
 
-**URL**: https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID
+| Piece | What it does | Where it lives in this repo |
+|---|---|---|
+| **`@sesamy/sesamy-js`** | Client-side auth + paywall + capsule unlock. Loaded from `scripts.sesamy.dev` / `scripts.sesamy.com` via a bootstrap loader. | `app/layout.tsx`, `next.config.ts` |
+| **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into a manifest the client decrypts after unlock. | `app/spot/[id]/page.tsx` |
+| **`<sesamy-login>` / `<sesamy-paywall>`** | Sesamy-hosted web components for login UI and paywall display. | `src/components/Navbar.tsx`, `app/spot/[id]/SpotDetailClient.tsx` |
 
-## How can I edit this code?
+The app is a directory of travel spots. Every spot has a free intro paragraph and a paywalled body — served encrypted via capsule, unlocked client-side once the reader authenticates and is entitled.
 
-There are several ways of editing your application.
+---
 
-**Use Lovable**
+## How the three pieces fit together
 
-Simply visit the [Lovable Project](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and start prompting.
+```
+┌─────────────────────────────────────────────────────────────────────┐
+│  Browser                                                            │
+│                                                                     │
+│  ┌──────────────┐   reads   ┌─────────────────────────────┐         │
+│  │ <script id=  │ ◄─────────┤ sesamy-js core (from CDN)   │         │
+│  │  "sesamy-js">│           │ + auth0-plugin              │         │
+│  │  { config }  │           │ + capsule-plugin            │         │
+│  └──────────────┘           │ + sesamy-components         │         │
+│                             └─────────────────────────────┘         │
+│                                       │                             │
+│                                       │ login                       │
+│                                       ▼                             │
+│                             ┌─────────────────────┐                 │
+│                             │ <sesamy-login>      │                 │
+│                             └─────────────────────┘                 │
+│                                       │                             │
+│                 ┌─────────────────────┼─────────────────────┐       │
+│                 │                     │                     │       │
+│                 ▼                     ▼                     ▼       │
+│          /auth/userinfo        /api/profile        /api/capsule/    │
+│          /auth/callback        /api/entitlements   ...vendors/      │
+│          (BFF cookie)          (BFF cookie)        .../unlock       │
+│                 │                     │                     │       │
+└─────────────────┼─────────────────────┼─────────────────────┼───────┘
+                  │                     │                     │
+                  ▼                     ▼                     ▼
+       ┌────────────────────────────────────────────────────────┐
+       │  Next.js rewrites (next.config.ts)                     │
+       │    /auth/*  →  api2.sesamy.dev/auth/*  (Token Handler) │
+       │    /api/*   →  api2.sesamy.dev/*        (BFF proxy)    │
+       └────────────────────────────────────────────────────────┘
 
-Changes made via Lovable will be committed automatically to this repo.
-
-**Use your preferred IDE**
-
-If you want to work locally using your own IDE, you can clone this repo and push changes. Pushed changes will also be reflected in Lovable.
-
-The only requirement is having Node.js & npm installed - [install with nvm](https://github.com/nvm-sh/nvm#installing-and-updating)
-
-Follow these steps:
-
-```sh
-# Step 1: Clone the repository using the project's Git URL.
-git clone <YOUR_GIT_URL>
-
-# Step 2: Navigate to the project directory.
-cd <YOUR_PROJECT_NAME>
-
-# Step 3: Install the necessary dependencies.
-npm i
-
-# Step 4: Start the development server with auto-reloading and an instant preview.
-npm run dev
+  ┌─────────────────────────────────────────────────────────────────┐
+  │  Next.js server (SSR, before the client loads anything)         │
+  │                                                                 │
+  │  app/spot/[id]/page.tsx                                         │
+  │    createDcaPublisher({ signingKey, rotationSecret })           │
+  │      .render({ contentItems, issuers })                         │
+  │        → resourceJWT + encrypted ciphertext + wrapped keys      │
+  │      → embedded in HTML as <script type="application/json"      │
+  │                                class="dca-manifest">            │
+  └─────────────────────────────────────────────────────────────────┘
 ```
 
-**Edit a file directly in GitHub**
+**Runtime flow:**
 
-- Navigate to the desired file(s).
-- Click the "Edit" button (pencil icon) at the top right of the file view.
-- Make your changes and commit the changes.
+1. The browser loads the page. The bootstrap loader (inline in `<head>`) injects four scripts in order, `async=false`: `auth0-plugin` → `capsule-plugin` → `sesamy-components` → sesamy-js core.
+2. Core reads `#sesamy-js` config, registers plugins, emits `Events.AUTH_INITIALIZED`. If the reader has a session cookie, it fetches `/auth/userinfo` (proxied to Sesamy's Token Handler).
+3. Capsule plugin's `MutationObserver` finds the DCA manifest embedded in the page, identifies locked content elements (`data-dca-content-name="…"`), and tries to unlock them via `/api/capsule/vendors/{vendor}/unlock`.
+4. If the reader is entitled, the issuer returns wrapped keys; the plugin decrypts the ciphertext and writes plaintext HTML into the target element.
+5. If not entitled, `<sesamy-paywall>` renders a checkout/subscribe UI based on its `settings-url`.
 
-**Use GitHub Codespaces**
+---
 
-- Navigate to the main page of your repository.
-- Click on the "Code" button (green button) near the top right.
-- Select the "Codespaces" tab.
-- Click on "New codespace" to launch a new Codespace environment.
-- Edit files directly within the Codespace and commit and push your changes once you're done.
+## The minimum publisher setup
 
-## What technologies are used for this project?
+Four files carry the entire integration. Everything else in this repo is the travel-directory UI.
 
-This project is built with:
+### 1. `app/layout.tsx` — bootstrap + runtime config
 
-- Vite
-- TypeScript
-- React
-- shadcn-ui
-- Tailwind CSS
+```tsx
+import { renderBootstrapScript } from "@sesamy/sesamy-js/bootstrap";
 
-## How can I deploy this project?
+const SESAMY_CLIENT_ID = "nomad";
 
-Simply open [Lovable](https://lovable.dev/projects/REPLACE_WITH_PROJECT_ID) and click on Share -> Publish.
+// Runtime config consumed by the sesamy-js core after it loads.
+const SESAMY_CONFIG = {
+    clientId: SESAMY_CLIENT_ID,
+    vendorId: "acme",
+    environment: "dev",
+    auth: { useHttpCookies: true },  // BFF pattern — see note below
+    api: { endpoint: "/api" },        // Same-origin proxy for API calls
+    capsule: { enabled: true },
+};
 
-## Can I connect a custom domain to my Lovable project?
+// Bootstrap script that loads the chain (plugins + components + core).
+const bootstrapScript = renderBootstrapScript({
+    clientId: SESAMY_CLIENT_ID,
+    environment: "dev",   // "prod" in production
+    version: "latest",    // or a pinned semver + per-entry overrides
+});
 
-Yes, you can!
+export default function RootLayout({ children }) {
+    return (
+        <html lang="en">
+            <head>
+                <script
+                    type="application/json"
+                    id="sesamy-js"
+                    dangerouslySetInnerHTML={{ __html: JSON.stringify(SESAMY_CONFIG) }}
+                />
+                <script dangerouslySetInnerHTML={{ __html: bootstrapScript }} />
+            </head>
+            <body>{children}</body>
+        </html>
+    );
+}
+```
 
-To connect a domain, navigate to Project > Settings > Domains and click Connect Domain.
+**Two scripts, both inline in `<head>`:**
+- `<script type="application/json" id="sesamy-js">` carries the runtime config. The sesamy-js core reads this on load.
+- `<script>` runs the bootstrap. It reads `#sesamy-js` to decide which plugins to load (auth0-plugin unless `auth.useHttpCookies`, capsule-plugin iff `capsule.enabled`, components unless `skipComponents`), then injects the chain.
 
-Read more here: [Setting up a custom domain](https://docs.lovable.dev/features/custom-domain#custom-domain)
+### 2. `next.config.ts` — proxy `/auth` and `/api` to Sesamy
+
+```ts
+const nextConfig: NextConfig = {
+    async rewrites() {
+        return [
+            { source: "/auth/:path*", destination: "https://api2.sesamy.dev/auth/:path*" },
+            { source: "/api/:path*",  destination: "https://api2.sesamy.dev/:path*" },
+        ];
+    },
+};
+```
+
+Why: with `auth.useHttpCookies: true` the session cookie is set on your origin (HttpOnly, first-party). Sesamy's API lives on `api2.sesamy.*` — a different origin — so the cookie can't travel there directly. These rewrites make every Sesamy API call go to `yourdomain/api/*`, where the cookie *is* attached, and Next forwards it to Sesamy server-side. Same rule for `/auth/*` (login callback, userinfo).
+
+If you ship to `scripts.sesamy.com` / `api2.sesamy.com` (production), swap both URLs.
+
+### 3. `app/spot/[id]/page.tsx` — server-side encrypted rendering
+
+This is the capsule-server side. The server splits each spot's body into a free intro + a locked tail. The locked tail is encrypted and emitted as a DCA manifest the client decrypts once unlocked.
+
+```tsx
+import { createDcaPublisher } from "@sesamy/capsule-server";
+
+const publisher = createDcaPublisher({
+    domain: "nomad-blackbook.vercel.sesamy.dev",
+    signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,   // ES256 private key
+    rotationSecret: process.env.PERIOD_SECRET!,          // opaque publisher secret
+});
+
+export default async function SpotDetailPage({ params }) {
+    const { id } = await params;
+    const spot = SPOTS.find((s) => s.id === id);
+
+    const [free, ...rest] = spot.longDescription.split("\n\n");
+    const lockedContent = rest.join("\n\n");
+
+    const result = await publisher.render({
+        resourceId: `spot-${spot.id}`,
+        contentItems: [{
+            contentName: "bodytext",
+            scope: "https://sesamy.dev/digital",  // entitlement SKU
+            content: lockedContent,
+        }],
+        issuers: [{
+            issuerName: "sesamy",
+            publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
+            keyId: "2025-10",
+            unlockUrl: `https://${host}/api/capsule/vendors/acme/unlock`,
+            scopes: ["https://sesamy.dev/digital"],
+        }],
+    });
+
+    return (
+        <SpotDetailClient
+            spot={spot}
+            firstParagraph={free}
+            manifest={result.html.manifestScript}  // <script type="application/json" class="dca-manifest">
+        />
+    );
+}
+```
+
+### 4. `app/spot/[id]/SpotDetailClient.tsx` — the paywall & unlock targets
+
+The client component does three things:
+
+```tsx
+<article publisher-content-id={spot.id} pass="https://sesamy.dev/digital" price="3" currency="EUR">
+    <p>{firstParagraph}</p>  {/* free intro */}
+
+    {/* DCA manifest — capsule plugin reads this */}
+    <div dangerouslySetInnerHTML={{ __html: manifest }} />
+
+    {/* Target element — gets decrypted HTML written into it once unlocked */}
+    <div data-dca-content-name="bodytext" />
+
+    {/* Paywall UI — hides itself when entitled */}
+    <sesamy-paywall settings-url="https://api.sesamy.dev/paywall/paywalls/acme/…json" />
+</article>
+```
+
+Three attribute contracts to remember:
+
+- `publisher-content-id` on the article root — unique id per article.
+- `pass` on the article root — the entitlement SKU the paywall should sell.
+- `data-dca-content-name="…"` on the target `<div>` — matches `contentItems[].contentName` in the server render. That's where decrypted HTML lands.
+
+For `<sesamy-login>`, `<sesamy-paywall>`, and custom `publisher-content-id`/`pass`/`price`/`currency` attributes to typecheck, declare them once. This repo uses `types/sesamy.d.ts` for the `<article>` attributes and a local `declare global { namespace JSX { … } }` in `Navbar.tsx` for the custom elements (see the "Known issue" note below).
+
+---
+
+## Environment variables
+
+```
+# capsule-server — publisher identity
+PUBLISHER_SIGNING_KEY=-----BEGIN PRIVATE KEY-----\nMIGH...\n-----END PRIVATE KEY-----
+PERIOD_SECRET=<opaque base64 — used for wrapKey derivation>
+
+# Issuer (Sesamy) public key — given to you when you register as a publisher
+ISSUER_ECDH_PUBLIC_KEY=-----BEGIN PUBLIC KEY-----\nMFkw...\n-----END PUBLIC KEY-----
+```
+
+Put these in `.env.local`. Never commit them.
+
+---
+
+## Running locally
+
+```bash
+npm install
+npm run dev                          # http://localhost:3000
+```
+
+The proxy in `next.config.ts` points at `api2.sesamy.dev` (Sesamy's dev environment), matching `environment: "dev"` in the bootstrap config. To hit prod, flip both.
+
+---
+
+## Things to know
+
+### The BFF / `useHttpCookies` pattern requires both proxies
+
+`/auth/*` handles login; `/api/*` handles every other Sesamy call (profile, entitlements, capsule unlock). If you proxy only `/auth/*`, `<sesamy-login>` works but every subsequent call silently 401s because the HttpOnly cookie can't cross origins. Set `api: { endpoint: "/api" }` in `SESAMY_CONFIG` **and** add the `/api/*` rewrite — both are required.
+
+### `environment: "dev"` vs `"prod"`
+
+Changes the scripts-host origin (`scripts.sesamy.dev` vs `scripts.sesamy.com`). Always pair with the matching `api2.sesamy.*` in `next.config.ts`, and the matching `paywall settings-url`.
+
+### JSX types for `<sesamy-login>` / `<sesamy-paywall>`
+
+`@sesamy/sesamy-components` ships a JSX type declaration, but as of 2.21.13 it doesn't extend `React.HTMLAttributes` — standard props like `style` and `className` error on typecheck. Until upstream fixes it, keep the hand-rolled declaration in `src/components/Navbar.tsx`:
+
+```ts
+declare global {
+  namespace JSX {
+    interface IntrinsicElements {
+      "sesamy-login": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement>;
+      "sesamy-paywall": React.DetailedHTMLProps<
+        React.HTMLAttributes<HTMLElement> & { "settings-url"?: string },
+        HTMLElement
+      >;
+    }
+  }
+}
+```
+
+### Content encryption is per-render, not per-build
+
+`publisher.render()` is called inside the server component on every request. The rotationSecret and signing key stay on the server; only the encrypted manifest reaches the browser. For static sites where the content doesn't change per user, you can also pre-encrypt at build time — see `scripts/encrypt-spots.ts` for a standalone tool that does that.
+
+---
+
+## Repository layout
+
+```
+app/
+├── layout.tsx                     # Sesamy bootstrap + config
+├── providers.tsx                  # React Query, toasters, etc. (non-Sesamy)
+├── page.tsx                       # Home / directory listing
+└── spot/[id]/
+    ├── page.tsx                   # Server component — capsule-server render
+    ├── SpotDetailClient.tsx       # Client component — DCA targets + paywall
+    └── SpotMap.tsx                # Leaflet map (non-Sesamy)
+
+src/
+├── components/
+│   ├── Navbar.tsx                 # <sesamy-login> + JSX types
+│   └── ...                        # UI (shadcn, Tailwind)
+└── data/spots.ts                  # Directory data
+
+next.config.ts                     # /auth and /api proxies
+types/sesamy.d.ts                  # <article> attribute typings
+scripts/
+├── encrypt-spots.ts               # Build-time pre-encryption
+└── fetch-spots.ts                 # Seed data generator
+```
+
+---
+
+## Versions used
+
+- `@sesamy/sesamy-js@1.119.0`
+- `@sesamy/capsule-server@0.11.0`
+- `next@16`
+- `react@18`
+
+---
+
+## Further reading
+
+- Bootstrap loader: https://developers.sesamy.com/integrations/cms/bootstrap-loader.html
+- Token validation: https://developers.sesamy.com/integrations/cms/token-validation.html
+- sesamy-js SDK reference: https://developers.sesamy.com/sdks/sesamy-js/

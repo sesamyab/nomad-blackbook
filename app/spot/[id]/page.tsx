@@ -9,7 +9,7 @@ const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
 const publisher = createDcaPublisher({
     domain: DOMAIN,
     signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-    periodSecret: process.env.PERIOD_SECRET!,
+    rotationSecret: process.env.PERIOD_SECRET!,
 });
 
 export function generateStaticParams() {
@@ -47,7 +47,7 @@ export default async function SpotDetailPage({
                 contentItems: [
                     {
                         contentName: "bodytext",
-                        keyName: "https://sesamy.dev/digital",
+                        scope: "https://sesamy.dev/digital",
                         content: lockedContent + "\n\nThis is the unlocked article",
                     },
                 ],
@@ -57,15 +57,12 @@ export default async function SpotDetailPage({
                         publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
                         keyId: "2025-10",
                         unlockUrl: `${protocol}://${host}/api/capsule/vendors/acme/unlock`,
-                        keyNames: ["https://sesamy.dev/digital"],
+                        scopes: ["https://sesamy.dev/digital"],
                     },
                 ],
             });
 
-            encryptedHtml = [
-                result.html.dcaDataScript,
-                result.html.sealedContentTemplate,
-            ].join("\n");
+            encryptedHtml = result.html.manifestScript;
         }
     }
 
