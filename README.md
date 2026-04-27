@@ -5,7 +5,7 @@ A minimal, working Next.js publisher that integrates all three parts of the Sesa
 | Piece | What it does | Where it lives in this repo |
 |---|---|---|
 | **`@sesamy/sesamy-js`** | Client-side auth + paywall + capsule unlock. Loaded from `scripts.sesamy.dev` / `scripts.sesamy.com` via a bootstrap loader. | `app/layout.tsx`, `next.config.ts` |
-| **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into a manifest the client decrypts after unlock. | `app/spot/[id]/page.tsx` |
+| **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into a manifest the client decrypts after unlock. Also exposes the publisher's signing-key JWKS so the issuer can verify resourceJWTs. | `app/spot/[id]/page.tsx`, `app/.well-known/dca-publishers.json/route.ts`, `src/lib/publisher-key.ts` |
 | **`<sesamy-login>` / `<sesamy-paywall>`** | Sesamy-hosted web components for login UI and paywall display. | `src/components/Navbar.tsx`, `app/spot/[id]/SpotDetailClient.tsx` |
 
 The app is a directory of travel spots. Every spot has a free intro paragraph and a paywalled body — served encrypted via capsule, unlocked client-side once the reader authenticates and is entitled.
@@ -141,10 +141,14 @@ This is the capsule-server side. The server splits each spot's body into a free 
 
 ```tsx
 import { createDcaPublisher } from "@sesamy/capsule-server";
+import { getPublisherKey } from "@/lib/publisher-key";
+
+const { kid } = await getPublisherKey();   // RFC 7638 thumbprint of the public key
 
 const publisher = createDcaPublisher({
     domain: "nomad-blackbook.vercel.sesamy.dev",
     signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,   // ES256 private key
+    signingKeyId: kid,                                   // stamped as `kid` in the JWT header
     rotationSecret: process.env.PERIOD_SECRET!,          // opaque publisher secret
 });
 
@@ -164,8 +168,7 @@ export default async function SpotDetailPage({ params }) {
         }],
         issuers: [{
             issuerName: "sesamy",
-            publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
-            keyId: "2025-10",
+            jwksUri: "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
             unlockUrl: `https://${host}/api/capsule/vendors/acme/unlock`,
             scopes: ["https://sesamy.dev/digital"],
         }],
@@ -181,7 +184,35 @@ export default async function SpotDetailPage({ params }) {
 }
 ```
 
-### 4. `app/spot/[id]/SpotDetailClient.tsx` — the paywall & unlock targets
+### 4. `app/.well-known/dca-publishers.json/route.ts` — publisher JWKS
+
+The issuer needs the publisher's ES256 public key to verify each `resourceJWT`. Rather than the issuer pinning a PEM out-of-band, we expose the public key as a JWKS document the issuer fetches and caches.
+
+```ts
+// app/.well-known/dca-publishers.json/route.ts
+import { getPublisherKey } from "@/lib/publisher-key";
+
+export async function GET() {
+    const { publicJwk } = await getPublisherKey();
+    return Response.json({ keys: [publicJwk] }, {
+        headers: { "cache-control": "public, max-age=3600, s-maxage=3600" },
+    });
+}
+```
+
+The JWK and `kid` are derived from `PUBLISHER_SIGNING_KEY` at module scope — see [`src/lib/publisher-key.ts`](src/lib/publisher-key.ts). The `kid` is the **RFC 7638 JWK thumbprint** of the public key, so it auto-rotates with the key and there's no constant or env var to keep in sync between the publisher config and the JWKS.
+
+The corresponding issuer config (in the api-proxy repo) points at this URL:
+
+```ts
+trustedPublisherKeys: {
+    "nomad-blackbook.vercel.sesamy.dev": {
+        jwksUri: "https://nomad-blackbook.vercel.sesamy.dev/.well-known/dca-publishers.json",
+    },
+}
+```
+
+### 5. `app/spot/[id]/SpotDetailClient.tsx` — the paywall & unlock targets
 
 The client component does three things:
 
@@ -216,12 +247,13 @@ For `<sesamy-login>`, `<sesamy-paywall>`, and custom `publisher-content-id`/`pas
 # capsule-server — publisher identity
 PUBLISHER_SIGNING_KEY=-----BEGIN PRIVATE KEY-----\nMIGH...\n-----END PRIVATE KEY-----
 PERIOD_SECRET=<opaque base64 — used for wrapKey derivation>
-
-# Issuer (Sesamy) public key — given to you when you register as a publisher
-ISSUER_ECDH_PUBLIC_KEY=-----BEGIN PUBLIC KEY-----\nMFkw...\n-----END PUBLIC KEY-----
 ```
 
 Put these in `.env.local`. Never commit them.
+
+The issuer's public key is no longer an env var — `capsule-server` resolves it from the issuer's JWKS endpoint (`jwksUri` in the `issuers` config). The publisher fetches and caches the document, picks the active `use: "enc"` keys, and wraps content keys for each.
+
+Symmetrically, this app's own ES256 public key is **not** stored as an env var either — it's derived from `PUBLISHER_SIGNING_KEY` and served at `/.well-known/dca-publishers.json` so the issuer can verify the `resourceJWT`.
 
 ---
 
@@ -277,6 +309,9 @@ app/
 ├── layout.tsx                     # Sesamy bootstrap + config
 ├── providers.tsx                  # React Query, toasters, etc. (non-Sesamy)
 ├── page.tsx                       # Home / directory listing
+├── .well-known/
+│   └── dca-publishers.json/
+│       └── route.ts               # Publisher JWKS — ES256 public key for the issuer
 └── spot/[id]/
     ├── page.tsx                   # Server component — capsule-server render
     ├── SpotDetailClient.tsx       # Client component — DCA targets + paywall
@@ -286,6 +321,7 @@ src/
 ├── components/
 │   ├── Navbar.tsx                 # <sesamy-login> + JSX types
 │   └── ...                        # UI (shadcn, Tailwind)
+├── lib/publisher-key.ts           # Derives publisher JWK + RFC 7638 kid from PUBLISHER_SIGNING_KEY
 └── data/spots.ts                  # Directory data
 
 next.config.ts                     # /auth and /api proxies
@@ -300,7 +336,7 @@ scripts/
 ## Versions used
 
 - `@sesamy/sesamy-js@1.119.0`
-- `@sesamy/capsule-server@0.11.0`
+- `@sesamy/capsule-server@0.13.0`
 - `next@16`
 - `react@18`
 

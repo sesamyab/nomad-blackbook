@@ -2,15 +2,27 @@ import { SPOTS } from "@/data/spots";
 import { notFound } from "next/navigation";
 import { headers } from "next/headers";
 import { createDcaPublisher } from "@sesamy/capsule-server";
+import { getPublisherKey } from "@/lib/publisher-key";
 import SpotDetailClient from "./SpotDetailClient";
 
 const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
 
-const publisher = createDcaPublisher({
-    domain: DOMAIN,
-    signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-    rotationSecret: process.env.PERIOD_SECRET!,
-});
+let publisherPromise: ReturnType<typeof createPublisher> | null = null;
+
+async function createPublisher() {
+    const { kid } = await getPublisherKey();
+    return createDcaPublisher({
+        domain: DOMAIN,
+        signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
+        signingKeyId: kid,
+        rotationSecret: process.env.PERIOD_SECRET!,
+    });
+}
+
+function getPublisher() {
+    if (!publisherPromise) publisherPromise = createPublisher();
+    return publisherPromise;
+}
 
 export function generateStaticParams() {
     return SPOTS.map((spot) => ({ id: spot.id }));
@@ -42,6 +54,7 @@ export default async function SpotDetailPage({
             const host = headersList.get("host") ?? DOMAIN;
             const protocol = host.startsWith("localhost") ? "http" : "https";
 
+            const publisher = await getPublisher();
             const result = await publisher.render({
                 resourceId: `spot-${spot.id}`,
                 contentItems: [
@@ -54,8 +67,8 @@ export default async function SpotDetailPage({
                 issuers: [
                     {
                         issuerName: "sesamy",
-                        publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
-                        keyId: "2025-10",
+                        jwksUri:
+                            "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
                         unlockUrl: `${protocol}://${host}/api/capsule/vendors/acme/unlock`,
                         scopes: ["https://sesamy.dev/digital"],
                     },
