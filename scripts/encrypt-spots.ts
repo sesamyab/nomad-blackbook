@@ -7,24 +7,28 @@
  */
 
 import { createDcaPublisher } from "@sesamy/capsule-server";
+import { getPublisherKey } from "@/lib/publisher-key";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
-import "dotenv/config";
+import * as dotenv from "dotenv";
+dotenv.config({ path: ".env.local" });
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
 const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
 
-const publisher = createDcaPublisher({
-    domain: DOMAIN,
-    signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-    rotationSecret: process.env.PERIOD_SECRET!,
-});
-
 async function main() {
     const writeMode = process.argv.includes("--write");
+
+    const { kid } = await getPublisherKey();
+    const publisher = createDcaPublisher({
+        domain: DOMAIN,
+        signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
+        signingKeyId: kid,
+        rotationSecret: process.env.PERIOD_SECRET!,
+    });
 
     // Read the built spots data — we parse the TS source to extract longDescriptions
     const spotsPath = path.resolve(__dirname, "../src/data/spots.ts");
@@ -68,8 +72,8 @@ async function main() {
             issuers: [
                 {
                     issuerName: "sesamy",
-                    publicKeyPem: process.env.ISSUER_ECDH_PUBLIC_KEY!,
-                    keyId: "2025-10",
+                    jwksUri:
+                        "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
                     unlockUrl: `https://${DOMAIN}/api/capsule/vendors/acme/unlock`,
                     contentNames: ["bodytext"],
                 },
