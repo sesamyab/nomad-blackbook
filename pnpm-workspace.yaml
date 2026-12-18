@@ -1,0 +1,9 @@
+allowBuilds:
+  '@swc/core': false
+  browser-tabs-lock: false
+  core-js: false
+  esbuild: false
+minimumReleaseAgeExclude:
+  - '@sesamy/capsule-server@1.0.0-next.0'
+  - '@sesamy/sesamy-js@1.146.0'
+  - '@sesamy/capsule@0.14.0-next.0'

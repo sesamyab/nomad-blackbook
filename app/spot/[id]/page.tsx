@@ -1,28 +1,10 @@
 import { SPOTS } from "@/data/spots";
 import { notFound } from "next/navigation";
-import { headers } from "next/headers";
-import { createDcaPublisher } from "@sesamy/capsule-server";
-import { getPublisherKey } from "@/lib/publisher-key";
+import { renderLockedSpot } from "@/lib/dca-publisher";
 import SpotDetailClient from "./SpotDetailClient";
 
-const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
-
-let publisherPromise: ReturnType<typeof createPublisher> | null = null;
-
-async function createPublisher() {
-    const { kid } = await getPublisherKey();
-    return createDcaPublisher({
-        domain: DOMAIN,
-        signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-        signingKeyId: kid,
-        rotationSecret: process.env.PERIOD_SECRET!,
-    });
-}
-
-function getPublisher() {
-    if (!publisherPromise) publisherPromise = createPublisher();
-    return publisherPromise;
-}
+// Encrypt on every request, so pages never outlive a rotated issuer key
+export const dynamic = "force-dynamic";
 
 export function generateStaticParams() {
     return SPOTS.map((spot) => ({ id: spot.id }));
@@ -50,32 +32,10 @@ export default async function SpotDetailPage({
         if (paragraphs.length > 1) {
             const lockedContent = paragraphs.slice(1).join("\n\n");
 
-            const headersList = await headers();
-            const host = headersList.get("host") ?? DOMAIN;
-            const protocol = host.startsWith("localhost") ? "http" : "https";
-
-            const publisher = await getPublisher();
-            const result = await publisher.render({
-                resourceId: `spot-${spot.id}`,
-                contentItems: [
-                    {
-                        contentName: "bodytext",
-                        scope: "https://sesamy.dev/digital",
-                        content: lockedContent + "\n\nThis is the unlocked article",
-                    },
-                ],
-                issuers: [
-                    {
-                        issuerName: "sesamy",
-                        jwksUri:
-                            "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
-                        unlockUrl: `${protocol}://${host}/api/capsule/vendors/acme/unlock`,
-                        scopes: ["https://sesamy.dev/digital"],
-                    },
-                ],
-            });
-
-            encryptedHtml = result.html.manifestScript;
+            encryptedHtml = await renderLockedSpot(
+                spot.id,
+                lockedContent + "\n\nThis is the unlocked article",
+            );
         }
     }
 
