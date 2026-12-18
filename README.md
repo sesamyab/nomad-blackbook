@@ -5,10 +5,12 @@ A minimal, working Next.js publisher that integrates all three parts of the Sesa
 | Piece | What it does | Where it lives in this repo |
 |---|---|---|
 | **`@sesamy/sesamy-js`** | Client-side auth + paywall + capsule unlock. Loaded from `scripts.sesamy.dev` / `scripts.sesamy.com` via a bootstrap loader. | `app/layout.tsx`, `next.config.ts` |
-| **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into a manifest the client decrypts after unlock. Also exposes the publisher's signing-key JWKS so the issuer can verify resourceJWTs. | `app/spot/[id]/page.tsx`, `app/.well-known/dca-publishers.json/route.ts`, `src/lib/publisher-key.ts` |
+| **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into DCA v1 markup the client decrypts after unlock. Also exposes the publisher's signing-key JWKS so the issuer can verify resourceJWTs. | `src/lib/dca-publisher.ts`, `app/spot/[id]/page.tsx`, `app/.well-known/dca-publishers.json/route.ts`, `src/lib/publisher-key.ts` |
 | **`<sesamy-login>` / `<sesamy-paywall>`** | Sesamy-hosted web components for login UI and paywall display. | `src/components/Navbar.tsx`, `app/spot/[id]/SpotDetailClient.tsx` |
 
 The app is a directory of travel spots. Every spot has a free intro paragraph and a paywalled body — served encrypted via capsule, unlocked client-side once the reader authenticates and is entitled.
+
+> **DCA v1 requires matching versions.** This app renders DCA v1 pages (`dca-data`). Unlocking them needs a sesamy-js release that reads `dca-data` and a Sesamy issuer that answers DCA v1 unlock requests. With an older sesamy-js, readers only see the free intro.
 
 ---
 
@@ -34,9 +36,9 @@ The app is a directory of travel spots. Every spot has a free intro paragraph an
 │                 ┌─────────────────────┼─────────────────────┐       │
 │                 │                     │                     │       │
 │                 ▼                     ▼                     ▼       │
-│          /auth/userinfo        /api/profile        /api/capsule/    │
-│          /auth/callback        /api/entitlements   ...vendors/      │
-│          (BFF cookie)          (BFF cookie)        .../unlock       │
+│          /auth/userinfo        /api/profile        /api/… unlock    │
+│          /auth/callback        /api/entitlements   (BFF cookie)     │
+│          (BFF cookie)          (BFF cookie)                         │
 │                 │                     │                     │       │
 └─────────────────┼─────────────────────┼─────────────────────┼───────┘
                   │                     │                     │
@@ -51,11 +53,11 @@ The app is a directory of travel spots. Every spot has a free intro paragraph an
   │  Next.js server (SSR, before the client loads anything)         │
   │                                                                 │
   │  app/spot/[id]/page.tsx                                         │
-  │    createDcaPublisher({ signingKey, rotationSecret })           │
-  │      .render({ contentItems, issuers })                         │
-  │        → resourceJWT + encrypted ciphertext + wrapped keys      │
-  │      → embedded in HTML as <script type="application/json"      │
-  │                                class="dca-manifest">            │
+  │    createDcaPublisher({ origin, signingKey, issuers })           │
+  │      .render({ resourceId, data, items })                       │
+  │        → resourceJWT + encrypted ciphertext + sealed keys       │
+  │      → embedded in HTML as <script type="application/json">     │
+  │        with class="dca-data" and class="dca-sealed-content"     │
   └─────────────────────────────────────────────────────────────────┘
 ```
 
@@ -63,8 +65,8 @@ The app is a directory of travel spots. Every spot has a free intro paragraph an
 
 1. The browser loads the page. The bootstrap loader (inline in `<head>`) injects four scripts in order, `async=false`: `auth0-plugin` → `capsule-plugin` → `sesamy-components` → sesamy-js core.
 2. Core reads `#sesamy-js` config, registers plugins, emits `Events.AUTH_INITIALIZED`. If the reader has a session cookie, it fetches `/auth/userinfo` (proxied to Sesamy's Token Handler).
-3. Capsule plugin's `MutationObserver` finds the DCA manifest embedded in the page, identifies locked content elements (`data-dca-content-name="…"`), and tries to unlock them via `/api/capsule/vendors/{vendor}/unlock`.
-4. If the reader is entitled, the issuer returns wrapped keys; the plugin decrypts the ciphertext and writes plaintext HTML into the target element.
+3. Capsule plugin's `MutationObserver` finds the DCA data embedded in the page, identifies locked content elements (`data-dca-content-name="…"`), and tries to unlock them through the `/api` proxy. A v1 page carries no unlock URL; sesamy-js supplies it.
+4. If the reader is entitled, the issuer returns the content keys; the plugin decrypts the ciphertext and writes plaintext HTML into the target element.
 5. If not entitled, `<sesamy-paywall>` renders a checkout/subscribe UI based on its `settings-url`.
 
 ---
@@ -135,54 +137,30 @@ Why: with `auth.useHttpCookies: true` the session cookie is set on your origin (
 
 If you ship to `scripts.sesamy.com` / `api2.sesamy.com` (production), swap both URLs.
 
-### 3. `app/spot/[id]/page.tsx` — server-side encrypted rendering
+### 3. `src/lib/dca-publisher.ts` — server-side encrypted rendering
 
-This is the capsule-server side. The server splits each spot's body into a free intro + a locked tail. The locked tail is encrypted and emitted as a DCA manifest the client decrypts once unlocked.
+This is the capsule-server side. `app/spot/[id]/page.tsx` splits each spot's body into a free intro + a locked tail and passes the tail to `renderLockedSpot()`, which returns DCA v1 markup the client decrypts once unlocked.
 
-```tsx
-import { createDcaPublisher } from "@sesamy/capsule-server";
-import { getPublisherKey } from "@/lib/publisher-key";
-
-const { kid } = await getPublisherKey();   // RFC 7638 thumbprint of the public key
-
-const publisher = createDcaPublisher({
-    domain: "nomad-blackbook.vercel.sesamy.dev",
+```ts
+const publisher = await createDcaPublisher({
+    origin: "https://nomad-blackbook.vercel.sesamy.dev", // full https origin, signed into every page
     signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,   // ES256 private key
-    signingKeyId: kid,                                   // stamped as `kid` in the JWT header
-    rotationSecret: process.env.PERIOD_SECRET!,          // opaque publisher secret
+    signingKid: kid,                                     // RFC 7638 thumbprint of the public key
+    issuers: [{ issuerName: "sesamy", keyId, publicKeyPem }],
 });
 
-export default async function SpotDetailPage({ params }) {
-    const { id } = await params;
-    const spot = SPOTS.find((s) => s.id === id);
-
-    const [free, ...rest] = spot.longDescription.split("\n\n");
-    const lockedContent = rest.join("\n\n");
-
-    const result = await publisher.render({
-        resourceId: `spot-${spot.id}`,
-        contentItems: [{
-            contentName: "bodytext",
-            scope: "https://sesamy.dev/digital",  // entitlement SKU
-            content: lockedContent,
-        }],
-        issuers: [{
-            issuerName: "sesamy",
-            jwksUri: "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
-            unlockUrl: `https://${host}/api/capsule/vendors/acme/unlock`,
-            scopes: ["https://sesamy.dev/digital"],
-        }],
-    });
-
-    return (
-        <SpotDetailClient
-            spot={spot}
-            firstParagraph={free}
-            manifest={result.html.manifestScript}  // <script type="application/json" class="dca-manifest">
-        />
-    );
-}
+const { markup } = await publisher.render({
+    resourceId: `spot-${spotId}`,
+    data: {
+        entitlementScopes: ["https://sesamy.dev/digital"], // passes that open the article
+        resourceUrl: `${ORIGIN}/spot/${spotId}`,
+    },
+    items: [{ name: "bodytext", value: lockedContent }],
+});
 ```
+
+- **Issuer key.** capsule-server 1.0 takes one issuer key instead of a `jwksUri`. The module reads Sesamy's key from `https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json` and switches when the key is rotated out.
+- **No access groups.** Sesamy matches `accessGroups` against pass SKUs, and this app's SKU is a URL, which is not a valid DCA group name. Readers therefore get content keys per article instead of period keys they can reuse across articles.
 
 ### 4. `app/.well-known/dca-publishers.json/route.ts` — publisher JWKS
 
@@ -220,8 +198,8 @@ The client component does three things:
 <article publisher-content-id={spot.id} pass="https://sesamy.dev/digital" price="3" currency="EUR">
     <p>{firstParagraph}</p>  {/* free intro */}
 
-    {/* DCA manifest — capsule plugin reads this */}
-    <div dangerouslySetInnerHTML={{ __html: manifest }} />
+    {/* DCA v1 markup — capsule plugin reads this */}
+    <div dangerouslySetInnerHTML={{ __html: encryptedHtml }} />
 
     {/* Target element — gets decrypted HTML written into it once unlocked */}
     <div data-dca-content-name="bodytext" />
@@ -235,7 +213,7 @@ Three attribute contracts to remember:
 
 - `publisher-content-id` on the article root — unique id per article.
 - `pass` on the article root — the entitlement SKU the paywall should sell.
-- `data-dca-content-name="…"` on the target `<div>` — matches `contentItems[].contentName` in the server render. That's where decrypted HTML lands.
+- `data-dca-content-name="…"` on the target `<div>` — matches `items[].name` in the server render. That's where decrypted HTML lands.
 
 For `<sesamy-login>`, `<sesamy-paywall>`, and custom `publisher-content-id`/`pass`/`price`/`currency` attributes to typecheck, declare them once. This repo uses `types/sesamy.d.ts` for the `<article>` attributes and a local `declare global { namespace JSX { … } }` in `Navbar.tsx` for the custom elements (see the "Known issue" note below).
 
@@ -246,12 +224,13 @@ For `<sesamy-login>`, `<sesamy-paywall>`, and custom `publisher-content-id`/`pas
 ```
 # capsule-server — publisher identity
 PUBLISHER_SIGNING_KEY=-----BEGIN PRIVATE KEY-----\nMIGH...\n-----END PRIVATE KEY-----
-PERIOD_SECRET=<opaque base64 — used for wrapKey derivation>
 ```
 
 Put these in `.env.local`. Never commit them.
 
-The issuer's public key is no longer an env var — `capsule-server` resolves it from the issuer's JWKS endpoint (`jwksUri` in the `issuers` config). The publisher fetches and caches the document, picks the active `use: "enc"` keys, and wraps content keys for each.
+`PERIOD_SECRET` from earlier versions is no longer used.
+
+The issuer's public key is not an env var; `src/lib/dca-publisher.ts` reads it from the issuer's JWKS, cached by `fetchJwks`.
 
 Symmetrically, this app's own ES256 public key is **not** stored as an env var either — it's derived from `PUBLISHER_SIGNING_KEY` and served at `/.well-known/dca-publishers.json` so the issuer can verify the `resourceJWT`.
 
@@ -263,6 +242,8 @@ Symmetrically, this app's own ES256 public key is **not** stored as an env var e
 npm install
 npm run dev                          # http://localhost:3000
 ```
+
+Articles don't unlock on `localhost`. DCA v1 signs an https origin into every page, and the issuer only accepts requests from that origin. Test unlocking on `https://nomad-blackbook.vercel.sesamy.dev`.
 
 The proxy in `next.config.ts` points at `api2.sesamy.dev` (Sesamy's dev environment), matching `environment: "dev"` in the bootstrap config. To hit prod, flip both.
 
@@ -298,7 +279,7 @@ declare global {
 
 ### Content encryption is per-render, not per-build
 
-`publisher.render()` is called inside the server component on every request. The rotationSecret and signing key stay on the server; only the encrypted manifest reaches the browser. For static sites where the content doesn't change per user, you can also pre-encrypt at build time — see `scripts/encrypt-spots.ts` for a standalone tool that does that.
+`publisher.render()` is called inside the server component on every request. The signing key stays on the server; only the encrypted markup reaches the browser. For static sites where the content doesn't change per user, you can also pre-encrypt at build time — see `scripts/encrypt-spots.ts` for a standalone tool that does that.
 
 ---
 
@@ -321,6 +302,7 @@ src/
 ├── components/
 │   ├── Navbar.tsx                 # <sesamy-login> + JSX types
 │   └── ...                        # UI (shadcn, Tailwind)
+├── lib/dca-publisher.ts           # Encrypts and renders DCA v1 markup
 ├── lib/publisher-key.ts           # Derives publisher JWK + RFC 7638 kid from PUBLISHER_SIGNING_KEY
 └── data/spots.ts                  # Directory data
 
@@ -336,7 +318,7 @@ scripts/
 ## Versions used
 
 - `@sesamy/sesamy-js@1.119.0`
-- `@sesamy/capsule-server@0.13.0`
+- `@sesamy/capsule-server@1.0.0-next.0`
 - `next@16`
 - `react@18`
 

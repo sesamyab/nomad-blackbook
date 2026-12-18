@@ -6,8 +6,7 @@
  *   npx tsx scripts/encrypt-spots.ts --write   # writes encrypted data to src/data/spots-encrypted.json
  */
 
-import { createDcaPublisher } from "@sesamy/capsule-server";
-import { getPublisherKey } from "@/lib/publisher-key";
+import { renderLockedSpot } from "@/lib/dca-publisher";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -17,18 +16,8 @@ dotenv.config({ path: ".env.local" });
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 
-const DOMAIN = "nomad-blackbook.vercel.sesamy.dev";
-
 async function main() {
     const writeMode = process.argv.includes("--write");
-
-    const { kid } = await getPublisherKey();
-    const publisher = createDcaPublisher({
-        domain: DOMAIN,
-        signingKeyPem: process.env.PUBLISHER_SIGNING_KEY!,
-        signingKeyId: kid,
-        rotationSecret: process.env.PERIOD_SECRET!,
-    });
 
     // Read the built spots data — we parse the TS source to extract longDescriptions
     const spotsPath = path.resolve(__dirname, "../src/data/spots.ts");
@@ -61,26 +50,7 @@ async function main() {
         const lockedContent = paragraphs.slice(1).join("\n\n");
 
         // Encrypt the content after the first paragraph
-        const result = await publisher.render({
-            resourceId: `spot-${spotId}`,
-            contentItems: [
-                {
-                    contentName: "bodytext",
-                    content: lockedContent,
-                },
-            ],
-            issuers: [
-                {
-                    issuerName: "sesamy",
-                    jwksUri:
-                        "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json",
-                    unlockUrl: `https://${DOMAIN}/api/capsule/vendors/acme/unlock`,
-                    contentNames: ["bodytext"],
-                },
-            ],
-        });
-
-        const encryptedHtml = result.html.manifestScript;
+        const encryptedHtml = await renderLockedSpot(spotId, lockedContent);
 
         encrypted[spotId] = { firstParagraph, encryptedHtml };
         count++;
