@@ -102,8 +102,8 @@ importers:
         specifier: 1.0.0-next.0
         version: 1.0.0-next.0
       '@sesamy/sesamy-js':
-        specifier: ^1.119.0
-        version: 1.145.0(@types/dlv@1.1.5)(wretch@2.11.1)
+        specifier: ^1.146.0
+        version: 1.146.0(@types/dlv@1.1.5)(wretch@2.11.1)
       '@tanstack/react-query':
         specifier: ^5.83.0
         version: 5.90.21(react@18.3.1)
@@ -1959,15 +1959,15 @@ packages:
     engines: {node: '>=20'}
     hasBin: true
 
-  '@sesamy/capsule@0.12.0':
-    resolution: {integrity: sha512-419OocuhKnYvx1WQ3pWOkXmwBtSo6v3JegxjqNgIWiOIw3uQzmsIzespRuO0I1AvaUU8o97y7N2cd61dbERtlQ==}
-    engines: {node: '>=18.0.0'}
+  '@sesamy/capsule@0.14.0-next.0':
+    resolution: {integrity: sha512-MW5CTYqaKjjYH72ZfpUfSiMmC1Ka4j0iYNW4VR+FE5zNOJdd5lzjvOJckp6VXn2RWEK+DGJwtY8QD9ovF4ZEGA==}
+    engines: {node: '>=20'}
 
   '@sesamy/sdk@1.54.0':
     resolution: {integrity: sha512-PVh864iUyNmCmNFUKVZDV4PwqeaPv8W927CzkH6q8fo1RiJOKF3BOwjAOtnW2Aiyxz0yax/qgz4qAA9qjrLVGg==}
 
-  '@sesamy/sesamy-js@1.145.0':
-    resolution: {integrity: sha512-7r2I+eNgXR7yaLV3yRZ9pheKbi25pNOL3S7pHawBrpl7KOeJNWM+1aDIPePpRU1LYiPiNwCCCgY2iYAqCDTUWg==}
+  '@sesamy/sesamy-js@1.146.0':
+    resolution: {integrity: sha512-mbpqb98JfIQUzAEaRN2EBECloD1Ju2jj1+DS5d29fCXxkrAiHWHRSOjxt//qWT4bvIgnKXh5RYHkes9LfNwAQw==}
     peerDependencies:
       wretch: ^2.9.0
 
@@ -5154,7 +5154,7 @@ snapshots:
 
   '@sesamy/capsule-server@1.0.0-next.0': {}
 
-  '@sesamy/capsule@0.12.0':
+  '@sesamy/capsule@0.14.0-next.0':
     dependencies:
       idb: 8.0.4
     optional: true
@@ -5163,7 +5163,7 @@ snapshots:
     dependencies:
       wretch: 2.11.1
 
-  '@sesamy/sesamy-js@1.145.0(@types/dlv@1.1.5)(wretch@2.11.1)':
+  '@sesamy/sesamy-js@1.146.0(@types/dlv@1.1.5)(wretch@2.11.1)':
     dependencies:
       '@analytics/activity-utils': 0.1.16
       '@analytics/scroll-utils': 0.1.26(@types/dlv@1.1.5)
@@ -5175,7 +5175,7 @@ snapshots:
       wretch: 2.11.1
     optionalDependencies:
       '@auth0/auth0-spa-js': 2.32.0
-      '@sesamy/capsule': 0.12.0
+      '@sesamy/capsule': 0.14.0-next.0
     transitivePeerDependencies:
       - '@types/dlv'
 

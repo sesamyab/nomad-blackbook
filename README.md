@@ -10,7 +10,7 @@ A minimal, working Next.js publisher that integrates all three parts of the Sesa
 
 The app is a directory of travel spots. Every spot has a free intro paragraph and a paywalled body — served encrypted via capsule, unlocked client-side once the reader authenticates and is entitled.
 
-> **DCA v1 requires matching versions.** This app renders DCA v1 pages (`dca-data`). Unlocking them needs a sesamy-js release that reads `dca-data` and a Sesamy issuer that answers DCA v1 unlock requests. With an older sesamy-js, readers only see the free intro.
+> **DCA v1 requires matching versions.** This app renders DCA v1 pages (`dca-data`). Unlocking them needs sesamy-js 1.146.0 or later, which reads `dca-data`, and a Sesamy issuer that answers DCA v1 unlock requests. With an older sesamy-js, readers only see the free intro.
 
 ---
 
@@ -317,7 +317,7 @@ scripts/
 
 ## Versions used
 
-- `@sesamy/sesamy-js@1.119.0`
+- `@sesamy/sesamy-js@1.146.0`
 - `@sesamy/capsule-server@1.0.0-next.0`
 - `next@16`
 - `react@18`
