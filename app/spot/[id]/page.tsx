@@ -1,4 +1,5 @@
 import { SPOTS } from "@/data/spots";
+import { getSpotText } from "@/data/spot-texts";
 import { cookies } from "next/headers";
 import { notFound } from "next/navigation";
 import { CAPSULE_MODE_COOKIE, parseCapsuleMode } from "@/lib/capsule-mode";
@@ -54,30 +55,18 @@ export default async function SpotDetailPage({
     let firstParagraph: string | undefined;
     let locked: Awaited<ReturnType<typeof renderLockedContent>> = {};
 
-    if (spot.longDescription) {
-        const paragraphs = spot.longDescription.split("\n\n");
-        firstParagraph = paragraphs[0];
-
-        if (paragraphs.length > 1) {
-            const lockedContent = paragraphs.slice(1).join("\n\n");
-
-            locked = await renderLockedContent(
-                spot.id,
-                lockedContent + "\n\nThis is the unlocked article",
-            );
-        }
+    const text = getSpotText(spot.id);
+    if (text) {
+        firstParagraph = text.free;
+        locked = await renderLockedContent(
+            spot.id,
+            text.locked + "\n\nThis is the unlocked article",
+        );
     }
-
-    // Pass a serializable version of the spot (no image imports)
-    const spotData = {
-        ...spot,
-        // strip longDescription — the server already split it
-        longDescription: undefined,
-    };
 
     return (
         <SpotDetailClient
-            spot={spotData}
+            spot={spot}
             firstParagraph={firstParagraph}
             {...locked}
         />

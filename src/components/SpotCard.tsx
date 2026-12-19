@@ -1,6 +1,6 @@
 "use client";
 
-import { isLocked, type Spot } from "@/data/spots";
+import type { Spot } from "@/data/spots";
 import { motion } from "framer-motion";
 import { Wifi, Star } from "lucide-react";
 import Link from "next/link";
@@ -35,7 +35,7 @@ const SpotCard = ({ spot, index }: SpotCardProps) => {
           <span className="absolute top-4 left-4 z-10 font-sans text-[10px] uppercase tracking-[0.25em] text-primary bg-background/80 backdrop-blur-sm px-3 py-1.5 border border-primary/20">
             {spot.category}
           </span>
-          {isLocked(spot) && <LockedBadge />}
+          {spot.locked && <LockedBadge />}
         </div>
 
         {/* Content */}

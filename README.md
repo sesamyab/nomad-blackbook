@@ -323,11 +323,13 @@ src/
 │   └── ...                        # UI (shadcn, Tailwind)
 ├── lib/dca-publisher.ts           # Encrypts and renders DCA v1 markup
 ├── lib/publisher-key.ts           # Derives publisher JWK + RFC 7638 kid from PUBLISHER_SIGNING_KEY
-└── data/spots.ts                  # Directory data
+├── data/spots.ts                  # Directory data, also sent to the browser
+└── data/spot-texts.json           # Article texts; import only through spot-texts.ts (server only)
 
 next.config.ts                     # /auth and /api proxies
 types/sesamy.d.ts                  # <article> attribute typings
 scripts/
+├── check-client-files.ts          # Fails the build if locked text reaches the browser
 ├── encrypt-spots.ts               # Build-time pre-encryption
 └── fetch-spots.ts                 # Seed data generator
 ```

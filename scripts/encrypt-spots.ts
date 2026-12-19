@@ -1,5 +1,5 @@
 /**
- * Encrypt spot longDescriptions after the first paragraph using @sesamy/capsule-server.
+ * Encrypt the texts in src/data/spot-texts.json after the first paragraph using @sesamy/capsule-server.
  *
  * Usage:
  *   npx tsx scripts/encrypt-spots.ts          # dry-run (prints stats)
@@ -7,6 +7,7 @@
  */
 
 import { renderLockedSpot } from "@/lib/dca-publisher";
+import spotTexts from "@/data/spot-texts.json";
 import * as fs from "fs";
 import * as path from "path";
 import { fileURLToPath } from "url";
@@ -19,27 +20,14 @@ const __dirname = path.dirname(__filename);
 async function main() {
     const writeMode = process.argv.includes("--write");
 
-    // Read the built spots data — we parse the TS source to extract longDescriptions
-    const spotsPath = path.resolve(__dirname, "../src/data/spots.ts");
-    const spotsSource = fs.readFileSync(spotsPath, "utf-8");
-
-    // Extract all spot objects with longDescription by finding id + longDescription pairs
-    const spotRegex =
-        /id:\s*"([^"]+)"[\s\S]*?longDescription:\s*"((?:[^"\\]|\\.)*)"/g;
-
     const encrypted: Record<
         string,
         { firstParagraph: string; encryptedHtml: string }
     > = {};
 
-    let match: RegExpExecArray | null;
     let count = 0;
 
-    while ((match = spotRegex.exec(spotsSource)) !== null) {
-        const spotId = match[1];
-        // Unescape the string (handle \\n -> \n)
-        const longDesc = match[2].replace(/\\n/g, "\n").replace(/\\"/g, '"');
-
+    for (const [spotId, longDesc] of Object.entries(spotTexts)) {
         const paragraphs = longDesc.split("\n\n");
         if (paragraphs.length <= 1) {
             console.log(`  ⏭  Spot ${spotId}: only 1 paragraph, skipping`);
