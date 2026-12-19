@@ -1,4 +1,4 @@
-import { cookies } from "next/headers";
+import { cookies, headers } from "next/headers";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import {
@@ -7,11 +7,18 @@ import {
     parseCapsuleMode,
 } from "@/lib/capsule-mode";
 import { isV0Configured } from "@/lib/dca-publisher-v0";
+import { returnPathFromReferer } from "@/lib/return-path";
 import { saveCapsuleMode } from "./actions";
 
 export default async function SettingsPage() {
     const current = parseCapsuleMode(
         (await cookies()).get(CAPSULE_MODE_COOKIE)?.value,
+    );
+
+    const requestHeaders = await headers();
+    const returnTo = returnPathFromReferer(
+        requestHeaders.get("referer"),
+        requestHeaders.get("host"),
     );
 
     return (
@@ -23,6 +30,7 @@ export default async function SettingsPage() {
                     Choose how locked articles are unlocked in this browser.
                 </p>
                 <form action={saveCapsuleMode}>
+                    <input type="hidden" name="returnTo" value={returnTo} />
                     <fieldset className="space-y-3">
                         <legend className="font-sans text-xs uppercase tracking-[0.3em] text-primary mb-4">
                             Unlock method
@@ -36,8 +44,6 @@ export default async function SettingsPage() {
                                     className="flex gap-4 p-4 border border-border cursor-pointer has-[:checked]:border-primary has-[:disabled]:opacity-50 has-[:disabled]:cursor-not-allowed"
                                 >
                                     <input
-                                        // Remount on save, so the saved choice stays checked
-                                        key={current}
                                         type="radio"
                                         name="mode"
                                         value={mode.id}

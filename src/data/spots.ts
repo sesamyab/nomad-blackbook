@@ -13,6 +13,11 @@ export interface Spot {
   rating: number;
 }
 
+/** Only the first paragraph is free, so a longer text has a locked part. */
+export function isLocked(spot: Spot): boolean {
+  return spot.longDescription?.includes("\n\n") ?? false;
+}
+
 export const CITIES = [
   "All",
   "Tokyo",
