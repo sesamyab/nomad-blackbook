@@ -14,12 +14,15 @@ interface SpotDetailClientProps {
     spot: Spot;
     firstParagraph?: string;
     encryptedHtml?: string;
+    /** Set instead of encryptedHtml when the server unlocked the text. */
+    unlockedHtml?: string;
 }
 
 export default function SpotDetailClient({
     spot,
     firstParagraph,
     encryptedHtml,
+    unlockedHtml,
 }: SpotDetailClientProps) {
     const relatedSpots = SPOTS.filter(
         (s) => s.id !== spot.id && (s.city === spot.city || s.category === spot.category)
@@ -104,6 +107,14 @@ export default function SpotDetailClient({
                             <p className="font-sans text-lg text-secondary-foreground/80 leading-relaxed">
                                 {firstParagraph}
                             </p>
+
+                            {unlockedHtml && (
+                                <div
+                                    data-unlocked-by="server"
+                                    className="font-sans text-lg text-secondary-foreground/80 leading-relaxed space-y-4"
+                                    dangerouslySetInnerHTML={{ __html: unlockedHtml }}
+                                />
+                            )}
 
                             {encryptedHtml && (
                                 <>

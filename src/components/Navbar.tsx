@@ -6,6 +6,7 @@ declare global {
   namespace JSX {
     interface IntrinsicElements {
       "sesamy-login": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement>, HTMLElement>;
+      "sesamy-login-menu-item": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement> & { type: "EMAIL" | "ACCOUNT" | "LOGOUT" | "LINK"; href?: string; text?: string }, HTMLElement>;
       "sesamy-paywall": React.DetailedHTMLProps<React.HTMLAttributes<HTMLElement> & { "settings-url"?: string }, HTMLElement>;
     }
   }
@@ -48,7 +49,14 @@ const Navbar = () => {
           "--sesamy-login-button-border-radius": "0.125rem",
           "--sesamy-login-button-font-weight": "700",
           "--sesamy-login-popup-zindex": "100",
-        } as React.CSSProperties}></sesamy-login>
+        } as React.CSSProperties}>
+          <div slot="popup-menu">
+            <sesamy-login-menu-item type="EMAIL" />
+            <sesamy-login-menu-item type="ACCOUNT" />
+            <sesamy-login-menu-item type="LINK" href="/settings" text="Settings" />
+            <sesamy-login-menu-item type="LOGOUT" />
+          </div>
+        </sesamy-login>
       </div>
     </motion.nav>
   );

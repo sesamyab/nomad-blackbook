@@ -219,16 +219,35 @@ For `<sesamy-login>`, `<sesamy-paywall>`, and custom `publisher-content-id`/`pas
 
 ---
 
+## Unlock methods
+
+Readers choose a method on `/settings`, which is linked from the login menu and the footer. The choice is stored in the `capsule_mode` cookie; the default is `v1`.
+
+| Cookie value | Page format | Unlocked by |
+|---|---|---|
+| `v0` | DCA 0.10, from `@sesamy/capsule-server-v0` (an npm alias for `@sesamy/capsule-server@0.13.1`) | Browser |
+| `v1` | DCA v1 | Browser |
+| `v1-edge` | DCA v1 | Server, in `src/lib/edge-unlock.ts` |
+
+With `v1-edge`, the spot page encrypts the text, sends the sealed key to `/content/unlock` with the reader's `at` and `sesamy_cid` cookies, and decrypts the text with the key it gets back. If that fails, for example because the access token has expired, the reader gets the encrypted page and the browser unlocks it.
+
+Pages unlocked on the server contain readable text, so they must never be stored in a shared cache. The spot page is `force-dynamic`, which makes Next.js send `no-store`.
+
+---
+
 ## Environment variables
 
 ```
 # capsule-server — publisher identity
 PUBLISHER_SIGNING_KEY=-----BEGIN PRIVATE KEY-----\nMIGH...\n-----END PRIVATE KEY-----
+
+# only for the Capsule 0.x unlock method
+PERIOD_SECRET=<base64, e.g. from `openssl rand -base64 32`>
 ```
 
 Put these in `.env.local`. Never commit them.
 
-`PERIOD_SECRET` from earlier versions is no longer used.
+Without `PERIOD_SECRET`, Capsule 0.x can't be selected on `/settings`. DCA v1 doesn't use it.
 
 The issuer's public key is not an env var; `src/lib/dca-publisher.ts` reads it from the issuer's JWKS, cached by `fetchJwks`.
 
