@@ -4,9 +4,10 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { ArrowLeft, Wifi, Star, MapPin } from "lucide-react";
-import { SPOTS, type Spot } from "@/data/spots";
+import { isLocked, SPOTS, type Spot } from "@/data/spots";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
+import LockedBadge from "@/components/LockedBadge";
 
 const SpotMap = dynamic(() => import("./SpotMap"), { ssr: false });
 
@@ -14,12 +15,15 @@ interface SpotDetailClientProps {
     spot: Spot;
     firstParagraph?: string;
     encryptedHtml?: string;
+    /** Set instead of encryptedHtml when the server unlocked the text. */
+    unlockedHtml?: string;
 }
 
 export default function SpotDetailClient({
     spot,
     firstParagraph,
     encryptedHtml,
+    unlockedHtml,
 }: SpotDetailClientProps) {
     const relatedSpots = SPOTS.filter(
         (s) => s.id !== spot.id && (s.city === spot.city || s.category === spot.category)
@@ -105,6 +109,14 @@ export default function SpotDetailClient({
                                 {firstParagraph}
                             </p>
 
+                            {unlockedHtml && (
+                                <div
+                                    data-unlocked-by="server"
+                                    className="font-sans text-lg text-secondary-foreground/80 leading-relaxed space-y-4"
+                                    dangerouslySetInnerHTML={{ __html: unlockedHtml }}
+                                />
+                            )}
+
                             {encryptedHtml && (
                                 <>
                                     <div dangerouslySetInnerHTML={{ __html: encryptedHtml }} />
@@ -182,6 +194,7 @@ export default function SpotDetailClient({
                                             <span className="absolute top-4 left-4 z-10 font-sans text-[10px] uppercase tracking-[0.25em] text-primary bg-background/80 backdrop-blur-sm px-3 py-1.5 border border-primary/20">
                                                 {related.category}
                                             </span>
+                                            {isLocked(related) && <LockedBadge />}
                                         </div>
                                         <div className="p-5 space-y-2">
                                             <h3 className="font-serif text-xl font-semibold">

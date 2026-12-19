@@ -3,25 +3,26 @@ import {
     fetchJwks,
     toBase64,
     type DcaPublisher,
+    type DcaRenderOutput,
     type Jwk,
 } from "@sesamy/capsule-server";
 import { getPublisherKey } from "@/lib/publisher-key";
 
 export const ORIGIN = "https://nomad-blackbook.vercel.sesamy.dev";
 
-const PASS = "https://sesamy.dev/digital";
-const ISSUER_JWKS_URL =
+export const PASS = "https://sesamy.dev/digital";
+export const ISSUER_JWKS_URL =
     "https://api2.sesamy.dev/capsule/vendors/acme/.well-known/jwks.json";
 
 let current: { keyId: string; publisher: Promise<DcaPublisher> } | null = null;
 
-/** Encrypt the paywalled part of a spot. Returns the DCA v1 script elements. */
+/** Encrypt the paywalled part of a spot as DCA v1. */
 export async function renderLockedSpot(
     spotId: string,
     content: string,
-): Promise<string> {
+): Promise<DcaRenderOutput> {
     const publisher = await getPublisher();
-    const { markup } = await publisher.render({
+    return publisher.render({
         resourceId: `spot-${spotId}`,
         data: {
             entitlementScopes: [PASS],
@@ -32,7 +33,6 @@ export async function renderLockedSpot(
         // content keys per article instead of reusable period keys.
         items: [{ name: "bodytext", value: content }],
     });
-    return markup;
 }
 
 /**

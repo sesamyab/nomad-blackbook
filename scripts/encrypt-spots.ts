@@ -50,7 +50,10 @@ async function main() {
         const lockedContent = paragraphs.slice(1).join("\n\n");
 
         // Encrypt the content after the first paragraph
-        const encryptedHtml = await renderLockedSpot(spotId, lockedContent);
+        const { markup: encryptedHtml } = await renderLockedSpot(
+            spotId,
+            lockedContent,
+        );
 
         encrypted[spotId] = { firstParagraph, encryptedHtml };
         count++;

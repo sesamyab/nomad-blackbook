@@ -54,7 +54,7 @@ afterEach(() => {
 it("renders signed DCA v1 markup without the plaintext", async () => {
     const { renderLockedSpot } = await import("./dca-publisher");
     const { getPublisherKey } = await import("./publisher-key");
-    const markup = await renderLockedSpot("1", "SECRET TEXT");
+    const { markup } = await renderLockedSpot("1", "SECRET TEXT");
     const data = readDcaData(markup);
 
     expect(markup).toContain('class="dca-sealed-content"');
@@ -88,7 +88,7 @@ it("renders signed DCA v1 markup without the plaintext", async () => {
 it("keeps its issuer key until the issuer drops it", async () => {
     const { renderLockedSpot } = await import("./dca-publisher");
     const keyId = async () =>
-        readDcaData(await renderLockedSpot("1", "x")).issuerData[0].keyId;
+        (await renderLockedSpot("1", "x")).dcaData.issuerData[0].keyId;
 
     expect(await keyId()).toBe("enc-1");
     issuerKeys = [await issuerKey("enc-2"), ...issuerKeys];

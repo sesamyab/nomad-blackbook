@@ -58,6 +58,9 @@ const Footer = () => {
         <p className="font-sans text-xs text-muted-foreground">
           © 2025 The Nomad's Blackbook. All rights reserved.
         </p>
+        <a href="/settings" className="font-sans text-xs text-muted-foreground hover:text-foreground transition-colors">
+          Settings
+        </a>
         <p className="font-sans text-[10px] uppercase tracking-[0.3em] text-muted-foreground">
           For those who wander with intent
         </p>
