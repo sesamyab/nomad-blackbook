@@ -3,7 +3,7 @@
  *
  * Usage:
  *   npx tsx scripts/fetch-spots.ts              # preview (no file writes)
- *   npx tsx scripts/fetch-spots.ts --write      # write src/data/spots.ts + download images
+ *   npx tsx scripts/fetch-spots.ts --write      # write src/data/spots.ts and spot-texts.json + download images
  *
  * No API keys required – uses these public APIs:
  *   • Overpass (OpenStreetMap)  – discover places
@@ -451,7 +451,8 @@ async function buildSpot(
 
     const longDescription = wiki?.description ?? cat.fallbackDescription;
     const description = wiki?.description
-        ? extractTeaser(wiki.description)
+        ? // Only the first paragraph is free
+          extractTeaser(wiki.description.split("\n\n")[0])
         : cat.fallbackDescription;
 
     let imagePath: string | null = null;
@@ -584,7 +585,8 @@ async function main() {
     L.push(`  category: string;`);
     L.push(`  vibes: string[];`);
     L.push(`  description: string;`);
-    L.push(`  longDescription?: string;`);
+    L.push(`  /** The article has a paywalled part. Its text is in spot-texts.json. */`);
+    L.push(`  locked?: boolean;`);
     L.push(`  image: string;`);
     L.push(`  coordinates: [number, number];`);
     L.push(`  wifiSpeed?: string;`);
@@ -639,6 +641,7 @@ async function main() {
     }
 
     // Fetched spots
+    const texts: Record<string, string> = {};
     L.push(
         `  // ── Fetched from OpenStreetMap + Wikipedia ──────────────────────────`,
     );
@@ -651,8 +654,10 @@ async function main() {
         L.push(`    category: ${JSON.stringify(spot.category)},`);
         L.push(`    vibes: ${JSON.stringify(spot.vibes)},`);
         L.push(`    description: ${JSON.stringify(spot.description)},`);
-        if (spot.longDescription && spot.longDescription.length > 300) {
-            L.push(`    longDescription: ${JSON.stringify(spot.longDescription)},`);
+        // The text must not go in spots.ts, which the browser downloads
+        if (spot.longDescription.length > 300 && spot.longDescription.includes("\n\n")) {
+            texts[spot.id] = spot.longDescription;
+            L.push(`    locked: true,`);
         }
         if (spot.imagePath && spot.imagePath.startsWith("/spots/")) {
             L.push(`    image: ${JSON.stringify(spot.imagePath)},`);
@@ -678,6 +683,9 @@ async function main() {
         const dest = path.resolve(PROJECT_ROOT, "src/data/spots.ts");
         fs.writeFileSync(dest, output, "utf-8");
         console.log(`📝 Wrote ${dest}`);
+        const textsDest = path.resolve(PROJECT_ROOT, "src/data/spot-texts.json");
+        fs.writeFileSync(textsDest, JSON.stringify(texts, null, 2) + "\n", "utf-8");
+        console.log(`📝 Wrote ${textsDest}`);
         console.log(`📂 Images saved to ${IMAGES_DIR}/`);
     } else {
         // Preview mode: show a sample

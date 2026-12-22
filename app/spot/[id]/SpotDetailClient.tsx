@@ -4,7 +4,7 @@ import Link from "next/link";
 import dynamic from "next/dynamic";
 import { motion } from "framer-motion";
 import { ArrowLeft, Wifi, Star, MapPin } from "lucide-react";
-import { isLocked, SPOTS, type Spot } from "@/data/spots";
+import { SPOTS, type Spot } from "@/data/spots";
 import Navbar from "@/components/Navbar";
 import Footer from "@/components/Footer";
 import LockedBadge from "@/components/LockedBadge";
@@ -194,7 +194,7 @@ export default function SpotDetailClient({
                                             <span className="absolute top-4 left-4 z-10 font-sans text-[10px] uppercase tracking-[0.25em] text-primary bg-background/80 backdrop-blur-sm px-3 py-1.5 border border-primary/20">
                                                 {related.category}
                                             </span>
-                                            {isLocked(related) && <LockedBadge />}
+                                            {related.locked && <LockedBadge />}
                                         </div>
                                         <div className="p-5 space-y-2">
                                             <h3 className="font-serif text-xl font-semibold">
