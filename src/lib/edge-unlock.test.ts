@@ -8,6 +8,7 @@ import {
     toBase64Url,
     type DcaRenderOutput,
 } from "@sesamy/capsule-server";
+import { ORIGIN } from "./dca-publisher";
 import { unlockAtEdge } from "./edge-unlock";
 
 const COOKIES: Record<string, string> = {
@@ -21,11 +22,11 @@ let rendered: DcaRenderOutput;
 let rawKeys: Uint8Array[];
 const fetchMock = vi.fn<typeof fetch>();
 
-beforeEach(async () => {
+async function renderFor(origin: string) {
     const signing = await generateEcdsaP256KeyPair();
     const issuer = await generateEcdhP256KeyPair();
     const publisher = await createDcaPublisher({
-        origin: "https://www.acme.example",
+        origin,
         signingKeyPem: (
             await exportP256KeyPairPem(signing.privateKey, signing.publicKey)
         ).privateKeyPem,
@@ -60,7 +61,10 @@ beforeEach(async () => {
         items: [{ name: "bodytext", value: "Räksmörgås 京急" }],
     });
     spy.mockRestore();
+}
 
+beforeEach(async () => {
+    await renderFor(ORIGIN);
     fetchMock.mockReset();
     vi.stubGlobal("fetch", fetchMock);
     vi.spyOn(console, "error").mockImplementation(() => {});
@@ -146,4 +150,25 @@ it("stays locked when the key is wrong", async () => {
         status: "locked",
         reason: "error",
     });
+});
+
+it("stays locked (denied) when the issuer answers without the key", async () => {
+    answerWithKeys([]);
+    expect(await unlockAtEdge(rendered, getCookie)).toEqual({
+        status: "locked",
+        reason: "denied",
+    });
+});
+
+it("refuses content signed for another site", async () => {
+    await renderFor("https://www.acme.example");
+    const results = [];
+    for (const key of rawKeys.filter((k) => k.length === 16)) {
+        answerWithKeys([key]);
+        results.push(await unlockAtEdge(rendered, getCookie));
+    }
+    expect(results.length).toBeGreaterThan(0);
+    for (const result of results) {
+        expect(result).toEqual({ status: "locked", reason: "error" });
+    }
 });
