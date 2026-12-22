@@ -98,6 +98,9 @@ importers:
       '@react-leaflet/core':
         specifier: ^2.1.0
         version: 2.1.0(leaflet@1.9.4)(react-dom@18.3.1(react@18.3.1))(react@18.3.1)
+      '@sesamy/capsule':
+        specifier: 0.14.0-next.1
+        version: 0.14.0-next.1
       '@sesamy/capsule-server':
         specifier: 1.0.0-next.0
         version: 1.0.0-next.0
@@ -1969,6 +1972,10 @@ packages:
 
   '@sesamy/capsule@0.14.0-next.0':
     resolution: {integrity: sha512-MW5CTYqaKjjYH72ZfpUfSiMmC1Ka4j0iYNW4VR+FE5zNOJdd5lzjvOJckp6VXn2RWEK+DGJwtY8QD9ovF4ZEGA==}
+    engines: {node: '>=20'}
+
+  '@sesamy/capsule@0.14.0-next.1':
+    resolution: {integrity: sha512-Jq/Q9soBsPv/72mPdmXGWXicF1VK35CjUVGgWkF5Ofl0kgTDHiBk4t6Uv4BJuZBaA1Q8ZPkPItuLcQJ3jsPPMQ==}
     engines: {node: '>=20'}
 
   '@sesamy/sdk@1.54.0':
@@ -5169,6 +5176,10 @@ snapshots:
       idb: 8.0.4
     optional: true
 
+  '@sesamy/capsule@0.14.0-next.1':
+    dependencies:
+      idb: 8.0.4
+
   '@sesamy/sdk@1.54.0':
     dependencies:
       wretch: 2.11.1
@@ -6160,8 +6171,7 @@ snapshots:
     dependencies:
       safer-buffer: 2.1.2
 
-  idb@8.0.4:
-    optional: true
+  idb@8.0.4: {}
 
   ignore@5.3.2: {}
 

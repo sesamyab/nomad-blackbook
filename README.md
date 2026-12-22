@@ -6,6 +6,7 @@ A minimal, working Next.js publisher that integrates all three parts of the Sesa
 |---|---|---|
 | **`@sesamy/sesamy-js`** | Client-side auth + paywall + capsule unlock. Loaded from `scripts.sesamy.dev` / `scripts.sesamy.com` via a bootstrap loader. | `app/layout.tsx`, `next.config.ts` |
 | **`@sesamy/capsule-server`** | Server-side DCA publisher — encrypts premium content into DCA v1 markup the client decrypts after unlock. Also exposes the publisher's signing-key JWKS so the issuer can verify resourceJWTs. | `src/lib/dca-publisher.ts`, `app/spot/[id]/page.tsx`, `app/.well-known/dca-publishers.json/route.ts`, `src/lib/publisher-key.ts` |
+| **`@sesamy/capsule`** | Capsule client. Its `unlockDcaDelivery` unlocks DCA v1 pages on the server, without a DOM, for the `v1-edge` mode. | `src/lib/edge-unlock.ts` |
 | **`<sesamy-login>` / `<sesamy-paywall>`** | Sesamy-hosted web components for login UI and paywall display. | `src/components/Navbar.tsx`, `app/spot/[id]/SpotDetailClient.tsx` |
 
 The app is a directory of travel spots. Every spot has a free intro paragraph and a paywalled body — served encrypted via capsule, unlocked client-side once the reader authenticates and is entitled.
@@ -229,7 +230,7 @@ Readers choose a method on `/settings`, which is linked from the login menu and 
 | `v1` | DCA v1 | Browser |
 | `v1-edge` | DCA v1 | Server, in `src/lib/edge-unlock.ts` |
 
-With `v1-edge`, the spot page encrypts the text, sends the sealed key to `/content/unlock` with the reader's `at` and `sesamy_cid` cookies, and decrypts the text with the key it gets back. If that fails, for example because the access token has expired, the reader gets the encrypted page and the browser unlocks it.
+With `v1-edge`, the spot page encrypts the text, then unlocks it with `unlockDcaDelivery` from `@sesamy/capsule`: that sends the sealed key to `/content/unlock` with the reader's `at` and `sesamy_cid` cookies, and decrypts the text with the key it gets back. It also refuses a page that is not signed for this site's origin. If that fails, for example because the access token has expired, the reader gets the encrypted page and the browser unlocks it.
 
 Pages unlocked on the server contain readable text, so they must never be stored in a shared cache. The spot page is `force-dynamic`, which makes Next.js send `no-store`.
 
@@ -338,6 +339,7 @@ scripts/
 
 - `@sesamy/sesamy-js@1.146.0`
 - `@sesamy/capsule-server@1.0.0-next.0`
+- `@sesamy/capsule@0.14.0-next.1`
 - `next@16`
 - `react@18`
 

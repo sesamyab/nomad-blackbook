@@ -44,6 +44,7 @@
     "@radix-ui/react-toggle-group": "^1.1.10",
     "@radix-ui/react-tooltip": "^1.2.7",
     "@react-leaflet/core": "^2.1.0",
+    "@sesamy/capsule": "0.14.0-next.1",
     "@sesamy/capsule-server": "1.0.0-next.0",
     "@sesamy/capsule-server-v0": "npm:@sesamy/capsule-server@0.13.1",
     "@sesamy/sesamy-js": "^1.146.0",
